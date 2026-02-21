@@ -1,0 +1,277 @@
+{
+  "id": "conhecimentos-gerais-quiz-1",
+  "title": "Racha Cuca - conhecimentos-gerais — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Quem foi Ernesto Che Guevara?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Um medico Brasileiro."
+        },
+        {
+          "id": "B",
+          "text": "Um jogador de cartas Argentino."
+        },
+        {
+          "id": "C",
+          "text": "Um guerrilheiro em Cuba."
+        },
+        {
+          "id": "D",
+          "text": "Um cantor Colombiano."
+        },
+        {
+          "id": "E",
+          "text": "Um jornalista espanhol."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q2",
+      "prompt": "Onde Ronaldinho Gaucho, o jogador de futebol nasceu?",
+      "options": [
+        {
+          "id": "A",
+          "text": "São Paulo."
+        },
+        {
+          "id": "B",
+          "text": "Rio de Janeiro."
+        },
+        {
+          "id": "C",
+          "text": "Porto Alegre."
+        },
+        {
+          "id": "D",
+          "text": "Curitiba."
+        },
+        {
+          "id": "E",
+          "text": "Salvador."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q3",
+      "prompt": "Quem escreveu Cem Anos de Sooloidão?",
+      "options": [
+        {
+          "id": "A",
+          "text": "GAbriel GArcia MArques."
+        },
+        {
+          "id": "B",
+          "text": "Raul Pompeu."
+        },
+        {
+          "id": "C",
+          "text": "MAchado de Assis."
+        },
+        {
+          "id": "D",
+          "text": "Carlos Drumond de Andrade"
+        },
+        {
+          "id": "E",
+          "text": "James Joyce."
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q4",
+      "prompt": "Quem compôs a canção Imagine?",
+      "options": [
+        {
+          "id": "A",
+          "text": "John Lennon, Paul MacArtney, George Harrison e Ringo Starr."
+        },
+        {
+          "id": "B",
+          "text": "Paul MacArtney"
+        },
+        {
+          "id": "C",
+          "text": "George Harrison."
+        },
+        {
+          "id": "D",
+          "text": "Ringo Starr."
+        },
+        {
+          "id": "E",
+          "text": "John Lennon"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q5",
+      "prompt": "como era conhecido o pai do jogador de futebol Edson Arantes do Nascimento.",
+      "options": [
+        {
+          "id": "A",
+          "text": "Jorginho."
+        },
+        {
+          "id": "B",
+          "text": "Dondinho."
+        },
+        {
+          "id": "C",
+          "text": "Bondinho."
+        },
+        {
+          "id": "D",
+          "text": "Luizinho."
+        },
+        {
+          "id": "E",
+          "text": "Mineirinho."
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q6",
+      "prompt": "No universo musical brasileiro, qual cantor e compositor foi batizado como o nome de Luiz Maurício Pragana dos Santos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Luiz Alves."
+        },
+        {
+          "id": "B",
+          "text": "MAuricio Manieri."
+        },
+        {
+          "id": "C",
+          "text": "Lulu Santos"
+        },
+        {
+          "id": "D",
+          "text": "Elimar Santos."
+        },
+        {
+          "id": "E",
+          "text": "Luiz Melodia."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q7",
+      "prompt": "O atual (maio de 2019) técnico de futebol do Santos Futebol Clube é de qual nação sul americana?",
+      "options": [
+        {
+          "id": "A",
+          "text": "PAraguai."
+        },
+        {
+          "id": "B",
+          "text": "Uruguai."
+        },
+        {
+          "id": "C",
+          "text": "Venezuela."
+        },
+        {
+          "id": "D",
+          "text": "Argentina."
+        },
+        {
+          "id": "E",
+          "text": "Colombia."
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q8",
+      "prompt": "Quais são os atores principais e quem dirigiu o filme Coração Satânico (Angel Heart) de 1987.",
+      "options": [
+        {
+          "id": "A",
+          "text": "Mickey Rourke e Al Pacino - Atores. Brian de Palma - Diretor."
+        },
+        {
+          "id": "B",
+          "text": "Al Pacino e Jack Nicholson - Atores. Francis Ford Copolla - Diretor."
+        },
+        {
+          "id": "C",
+          "text": "Mickey Rourke e Robert de Niro - Atores. Alan Parker - Diretor."
+        },
+        {
+          "id": "D",
+          "text": "Al Pacino e Robert de Niro - Atores. John Singleton - Diretor."
+        },
+        {
+          "id": "E",
+          "text": "Robert de Niro e Jack Nicholson - Atores. James Cameron - Diretor."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q9",
+      "prompt": "No ano do ataqu e terrorista as torres gemeas em Nova Iorque, quem era o presidente americano?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Barack Obama."
+        },
+        {
+          "id": "B",
+          "text": "Bill Clinton."
+        },
+        {
+          "id": "C",
+          "text": "George W. Bush."
+        },
+        {
+          "id": "D",
+          "text": "George Busch."
+        },
+        {
+          "id": "E",
+          "text": "Ronald Reagan."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q10",
+      "prompt": "Em 1991, João Bosco lançou o album Zona de Fronteira. Quais foram os lcompositores que estiveram com ele na concepção desse album?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Antonio Cicero e Wally Salomão."
+        },
+        {
+          "id": "B",
+          "text": "Milton Nascimento e Hermeto Pascoal."
+        },
+        {
+          "id": "C",
+          "text": "Roberto Menescal e Chico Batera."
+        },
+        {
+          "id": "D",
+          "text": "Ivan Llins e Aldir Blanc."
+        },
+        {
+          "id": "E",
+          "text": "Jorge Mautner e Pablo Milanês."
+        }
+      ],
+      "correctOptionId": "A"
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+{
+  "id": "deuses-quiz-6",
+  "title": "Quizur - Mitologia Grega — Jogo 5",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Os Gigantes lutaram contra:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Os titãs"
+        },
+        {
+          "id": "B",
+          "text": "Os centauros"
+        },
+        {
+          "id": "C",
+          "text": "Os deuses olímpicos"
+        },
+        {
+          "id": "D",
+          "text": "Os humanos"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q2",
+      "prompt": "A Gigantomaquia é:",
+      "options": [
+        {
+          "id": "A",
+          "text": "A guerra entre titãs"
+        },
+        {
+          "id": "B",
+          "text": "A guerra entre humanos"
+        },
+        {
+          "id": "C",
+          "text": "A guerra entre deuses"
+        },
+        {
+          "id": "D",
+          "text": "A guerra entre deuses e gigantes"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q3",
+      "prompt": "O Velocino de Ouro foi buscado por:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Jasão"
+        },
+        {
+          "id": "B",
+          "text": "Perseu"
+        },
+        {
+          "id": "C",
+          "text": "Hércules"
+        },
+        {
+          "id": "D",
+          "text": "Teseu"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q4",
+      "prompt": "O grupo liderado por Jasão chamava-se:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Argonautas"
+        },
+        {
+          "id": "B",
+          "text": "Espartanos"
+        },
+        {
+          "id": "C",
+          "text": "Olímpicos"
+        },
+        {
+          "id": "D",
+          "text": "Troianos"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q5",
+      "prompt": "Medeia era:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sacerdotisa e feiticeira"
+        },
+        {
+          "id": "B",
+          "text": "Deusa"
+        },
+        {
+          "id": "C",
+          "text": "Ninfa"
+        },
+        {
+          "id": "D",
+          "text": "Musa"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q6",
+      "prompt": "Monstro marinho morto por Perseu:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Caríbdis"
+        },
+        {
+          "id": "B",
+          "text": "Hidra"
+        },
+        {
+          "id": "C",
+          "text": "Ceto"
+        },
+        {
+          "id": "D",
+          "text": "Scylla"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q7",
+      "prompt": "Scylla e Caríbdis eram:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Monstros marinhos"
+        },
+        {
+          "id": "B",
+          "text": "Deusas"
+        },
+        {
+          "id": "C",
+          "text": "Ninfas"
+        },
+        {
+          "id": "D",
+          "text": "Titãs"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual herói grego foi condenado a rolar eternamente uma pedra montanha acima no submundo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sísifo"
+        },
+        {
+          "id": "B",
+          "text": "Tântalo"
+        },
+        {
+          "id": "C",
+          "text": "Íxion"
+        },
+        {
+          "id": "D",
+          "text": "Prometeu"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q9",
+      "prompt": "Deusa associada à lua:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ártemis"
+        },
+        {
+          "id": "B",
+          "text": "Atena"
+        },
+        {
+          "id": "C",
+          "text": "Hera"
+        },
+        {
+          "id": "D",
+          "text": "Afrodite"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q10",
+      "prompt": "Pan é deus de:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Amor"
+        },
+        {
+          "id": "B",
+          "text": "Pastores e da natureza"
+        },
+        {
+          "id": "C",
+          "text": "Guerra"
+        },
+        {
+          "id": "D",
+          "text": "Morte"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q11",
+      "prompt": "Os sátiros eram associados a:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ares"
+        },
+        {
+          "id": "B",
+          "text": "Apolo"
+        },
+        {
+          "id": "C",
+          "text": "Atena"
+        },
+        {
+          "id": "D",
+          "text": "Dionísio"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q12",
+      "prompt": "O oráculo mais famoso da Grécia ficava em:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Atenas"
+        },
+        {
+          "id": "B",
+          "text": "Esparta"
+        },
+        {
+          "id": "C",
+          "text": "Tebas"
+        },
+        {
+          "id": "D",
+          "text": "Delfos"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q13",
+      "prompt": "Sacerdotisa do Oráculo de Delfos:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sibila"
+        },
+        {
+          "id": "B",
+          "text": "Pítia"
+        },
+        {
+          "id": "C",
+          "text": "Héstia"
+        },
+        {
+          "id": "D",
+          "text": "Hera"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q14",
+      "prompt": "Deus da profecia:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Dionísio"
+        },
+        {
+          "id": "B",
+          "text": "Zeus"
+        },
+        {
+          "id": "C",
+          "text": "Hermes"
+        },
+        {
+          "id": "D",
+          "text": "Apolo"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q15",
+      "prompt": "O destino de Édipo envolvia:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Imortalidade"
+        },
+        {
+          "id": "B",
+          "text": "Incesto e parricídio"
+        },
+        {
+          "id": "C",
+          "text": "Guerra"
+        },
+        {
+          "id": "D",
+          "text": "Traição"
+        }
+      ],
+      "correctOptionId": "B"
+    }
+  ]
+}

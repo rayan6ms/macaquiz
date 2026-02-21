@@ -1,0 +1,277 @@
+{
+  "id": "psicologia-quiz-1",
+  "title": "Racha Cuca - psicologia — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Quem foi o criador da Psicanálise?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Lacan"
+        },
+        {
+          "id": "B",
+          "text": "Melanie Klein"
+        },
+        {
+          "id": "C",
+          "text": "Winnicott"
+        },
+        {
+          "id": "D",
+          "text": "Freud"
+        },
+        {
+          "id": "E",
+          "text": "Jung"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q2",
+      "prompt": "Qual a paciente que Freud aceitou de Breuer e que tinha o mesmo nome da mulher do colega?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Alice"
+        },
+        {
+          "id": "B",
+          "text": "Cecile"
+        },
+        {
+          "id": "C",
+          "text": "Anna"
+        },
+        {
+          "id": "D",
+          "text": "Martha"
+        },
+        {
+          "id": "E",
+          "text": "Melanie"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q3",
+      "prompt": "Qual o discipulo não judeu de Freud?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Goeth"
+        },
+        {
+          "id": "B",
+          "text": "Breuer"
+        },
+        {
+          "id": "C",
+          "text": "Jung"
+        },
+        {
+          "id": "D",
+          "text": "Joseph"
+        },
+        {
+          "id": "E",
+          "text": "Einstein"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q4",
+      "prompt": "Quem retardou o nascimento da Psicanálise em 20 anos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Lacan"
+        },
+        {
+          "id": "B",
+          "text": "Jung"
+        },
+        {
+          "id": "C",
+          "text": "Breuer"
+        },
+        {
+          "id": "D",
+          "text": "Charcot"
+        },
+        {
+          "id": "E",
+          "text": "Hitler"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q5",
+      "prompt": "Quem ajudou Freud a fugir do cerco nazista?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Napoleão Bonaparte"
+        },
+        {
+          "id": "B",
+          "text": "Martha Freud"
+        },
+        {
+          "id": "C",
+          "text": "Anna Freud"
+        },
+        {
+          "id": "D",
+          "text": "Princesa Marie Bonaparte"
+        },
+        {
+          "id": "E",
+          "text": "Jung"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q6",
+      "prompt": "Qual o nome do filme que retrata a vida e trajetória cientifica de Freud?",
+      "options": [
+        {
+          "id": "A",
+          "text": "O principe das Marés"
+        },
+        {
+          "id": "B",
+          "text": "O pescador de ilusões"
+        },
+        {
+          "id": "C",
+          "text": "Freud além da alma"
+        },
+        {
+          "id": "D",
+          "text": "Freud e Charcot uma nova ciência"
+        },
+        {
+          "id": "E",
+          "text": "Freud além da vida"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q7",
+      "prompt": "Qual o pais que não aceitou a Psicanálise?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Grecia"
+        },
+        {
+          "id": "B",
+          "text": "Estados Unidos"
+        },
+        {
+          "id": "C",
+          "text": "Inglaterra"
+        },
+        {
+          "id": "D",
+          "text": "França"
+        },
+        {
+          "id": "E",
+          "text": "Brasil"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q8",
+      "prompt": "Como Freud dividiu o aparelho psiquico?",
+      "options": [
+        {
+          "id": "A",
+          "text": "O eu e o subconsciente"
+        },
+        {
+          "id": "B",
+          "text": "Ego, id e superego"
+        },
+        {
+          "id": "C",
+          "text": "Consciencia e inconsciência"
+        },
+        {
+          "id": "D",
+          "text": "Sonho e Vigilia"
+        },
+        {
+          "id": "E",
+          "text": "Corpo e mente"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q9",
+      "prompt": "Freud baseia seus conhecimentos dos sonhos inicialmente em que?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sonhos de seus colegas relatados em discussões cientificas"
+        },
+        {
+          "id": "B",
+          "text": "Sonhos de seus filhos"
+        },
+        {
+          "id": "C",
+          "text": "Seus próprios sonhos"
+        },
+        {
+          "id": "D",
+          "text": "sonhos de seus pacientes"
+        },
+        {
+          "id": "E",
+          "text": "sonhos relatados em outros livros de analises de sonhos"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q10",
+      "prompt": "Freud teve séria divergência com qual de seus discipulos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Anna Freud"
+        },
+        {
+          "id": "B",
+          "text": "Lacan"
+        },
+        {
+          "id": "C",
+          "text": "Breuer"
+        },
+        {
+          "id": "D",
+          "text": "Jung"
+        },
+        {
+          "id": "E",
+          "text": "Charcot"
+        }
+      ],
+      "correctOptionId": "D"
+    }
+  ]
+}

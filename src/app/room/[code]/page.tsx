@@ -1,0 +1,1785 @@
+"use client";
+
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Image from "next/image";
+import { useParams, useRouter } from "next/navigation";
+import clsx from "clsx";
+import { QRCodeSVG } from "qrcode.react";
+import RoomCodeInput from "../../../components/RoomCodeInput";
+import QuizPicker from "../../../components/QuizPicker";
+import { useToast } from "../../../components/ToastProvider";
+import { useDialogFocusTrap } from "../../../lib/a11y/useDialogFocusTrap";
+import { useI18n } from "../../../lib/i18n/provider";
+import {
+  getStoredNickname,
+  setStoredNickname,
+} from "../../../lib/socket/client";
+import { useRoomSocket } from "../../../lib/socket/useRoomSocket";
+import type {
+  LateJoinPolicy,
+  RoomPrivacy,
+  ScoringMode,
+  TeamId,
+} from "../../../lib/realtime/events";
+import type { QuizPreview } from "../../../lib/quizzes/types";
+import Button from "../../../components/ui/Button";
+import Card from "../../../components/ui/Card";
+import { useUiPreferences } from "../../../lib/preferences/provider";
+
+function ScoreRow({
+  rank,
+  nickname,
+  score,
+  highlight,
+}: {
+  rank: number;
+  nickname: string;
+  score: number;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={clsx(
+        "flex items-center justify-between rounded-2xl border border-slate-100 bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition",
+        highlight && "border-slate-300 bg-slate-50"
+      )}
+    >
+      <div className="flex items-center gap-3">
+        <span className="text-xs font-semibold uppercase text-slate-400">{rank}</span>
+        <span>{nickname}</span>
+      </div>
+
+      <span key={score} className="tabular-nums text-slate-700 score-bump">
+        {score}
+      </span>
+    </div>
+  );
+}
+
+export default function RoomPage() {
+  const params = useParams<{ code: string }>();
+  const router = useRouter();
+  const { pushToast } = useToast();
+  const { t } = useI18n();
+  const {
+    playSfx,
+    hostTipsDismissed,
+    dismissHostTips,
+    playerTipsDismissed,
+    dismissPlayerTips,
+  } = useUiPreferences();
+
+  const roomCode = useMemo(
+    () => (params?.code ?? "").toString().toUpperCase(),
+    [params]
+  );
+
+  const { state, me, isHost, connectionStatus, actions } = useRoomSocket(roomCode);
+  const room = state.room;
+  const phaseLabels = useMemo(
+    () => ({
+      lobby: t("room.phase.lobby"),
+      countdown: t("room.phase.countdown"),
+      question: t("room.phase.question"),
+      locked: t("room.phase.locked"),
+      reveal: t("room.phase.reveal"),
+      leaderboard: t("room.phase.leaderboard"),
+      finished: t("room.phase.finished"),
+    }),
+    [t]
+  );
+  const getPhaseLabel = useCallback(
+    (phase: string) => phaseLabels[phase as keyof typeof phaseLabels] ?? phase,
+    [phaseLabels]
+  );
+
+  const [nickname, setNickname] = useState(() => getStoredNickname());
+  const nicknameValue = nickname.trim() ? nickname : (me?.nickname ?? "");
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinAsSpectator, setJoinAsSpectator] = useState(false);
+  const [inviteCodeInput, setInviteCodeInput] = useState("");
+  const [joinLoading, setJoinLoading] = useState(false);
+  const [quizPreview, setQuizPreview] = useState<QuizPreview | null>(null);
+  const [quizPickerOpen, setQuizPickerOpen] = useState(false);
+  const [nicknameModalOpen, setNicknameModalOpen] = useState(false);
+  const [answerSubmitting, setAnswerSubmitting] = useState(false);
+  const [liveMessage, setLiveMessage] = useState("");
+  const [hostNotice, setHostNotice] = useState<string | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+  const [rankDelta, setRankDelta] = useState<number | null>(null);
+  const [reconnectLoading, setReconnectLoading] = useState(false);
+
+  const hasRequestedJoin = useRef(false);
+  const previousHostId = useRef<string | null>(null);
+  const previousConnection = useRef(connectionStatus);
+  const previousPhase = useRef<string | null>(null);
+  const previousAnnouncedSecond = useRef<number | null>(null);
+  const previousRank = useRef<number | null>(null);
+  const answerOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const isJoined = Boolean(
+    room && state.playerId && room.players.some((player) => player.id === state.playerId)
+  );
+  const showJoinOverlay = !isJoined && !state.roomError;
+  const joinDialogRef = useDialogFocusTrap(showJoinOverlay);
+  const nicknameDialogRef = useDialogFocusTrap(nicknameModalOpen);
+
+  const joinUrl = useMemo(() => {
+    if (typeof window === "undefined") return `/room/${roomCode}`;
+    return `${window.location.origin}/room/${roomCode}`;
+  }, [roomCode]);
+
+  useEffect(() => {
+    if (!roomCode || hasRequestedJoin.current) return;
+    const stored = getStoredNickname().trim();
+    if (!stored) return;
+    hasRequestedJoin.current = true;
+    void (async () => {
+      const res = await actions.joinRoom(stored);
+      if (!res.ok) {
+        setJoinError(res.error.message);
+      }
+    })();
+  }, [roomCode, actions]);
+
+  useEffect(() => {
+    if (!room) return;
+    if (!previousHostId.current) {
+      previousHostId.current = room.hostId;
+      return;
+    }
+    if (previousHostId.current !== room.hostId) {
+      const nextHostName =
+        room.players.find((player) => player.id === room.hostId)?.nickname ??
+        t("room.notice.unknownPlayer");
+      const notice =
+        room.hostId === state.playerId
+          ? t("room.notice.youAreHost")
+          : t("room.notice.playerIsHost", { name: nextHostName });
+      setHostNotice(notice);
+      pushToast(notice, "info");
+      playSfx("soft");
+    }
+    previousHostId.current = room.hostId;
+  }, [room, state.playerId, pushToast, t, playSfx]);
+
+  useEffect(() => {
+    const prev = previousConnection.current;
+    if (connectionStatus === "reconnecting") {
+      setRecoveryNotice(t("room.notice.reconnecting"));
+    } else if (prev === "reconnecting" && connectionStatus === "connected") {
+      setRecoveryNotice(t("room.notice.recovered"));
+      setLiveMessage(t("room.notice.connectionRestored"));
+      playSfx("success");
+    }
+    previousConnection.current = connectionStatus;
+  }, [connectionStatus, t, playSfx]);
+
+  useEffect(() => {
+    if (!room) return;
+    const phase = room.game.phase;
+    if (previousPhase.current !== phase) {
+      const label = getPhaseLabel(phase);
+      setLiveMessage(t("room.notice.phaseChanged", { phase: label }));
+      previousAnnouncedSecond.current = null;
+      if (phase === "countdown" || phase === "question") {
+        setAnswerSubmitting(false);
+      }
+      if (phase === "lobby" || phase === "finished") {
+        previousRank.current = null;
+        setRankDelta(null);
+      }
+      previousPhase.current = phase;
+      if (phase !== "lobby") playSfx("soft");
+    }
+  }, [room, t, getPhaseLabel, playSfx]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      const id = room?.game.selectedQuizId;
+
+      if (!id) {
+        await Promise.resolve();
+        if (active) setQuizPreview(null);
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/quizzes/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error(t("room.error.loadQuiz"));
+        const data = (await res.json()) as QuizPreview;
+        if (active) setQuizPreview(data);
+      } catch {
+        if (active) setQuizPreview(null);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [room?.game.selectedQuizId, t]);
+
+  async function handleJoin() {
+    if (!room) return;
+    setJoinError(null);
+    if (!nickname.trim()) {
+      const message = t("room.error.enterNickname");
+      setJoinError(message);
+      pushToast(message, "error");
+      return;
+    }
+    if (room.game.roomPrivacy === "invite_only" && !inviteCodeInput.trim()) {
+      const message = t("room.error.enterInvite");
+      setJoinError(message);
+      pushToast(message, "error");
+      return;
+    }
+    setJoinLoading(true);
+    const res = await actions.joinRoom(nickname.trim(), {
+      asSpectator: joinAsSpectator,
+      inviteCode: inviteCodeInput.trim() || undefined,
+    });
+    setJoinLoading(false);
+    if (!res.ok) {
+      setJoinError(res.error.message);
+      pushToast(
+        res.error.code === "JOIN_APPROVAL_PENDING" ? res.error.message : res.error.message,
+        res.error.code === "JOIN_APPROVAL_PENDING" ? "info" : "error"
+      );
+      return;
+    }
+    pushToast(t("join.success"), "success");
+    playSfx("success");
+  }
+
+  async function handleCopy(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      pushToast(t("room.toast.copied", { label }), "success");
+    } catch {
+      pushToast(t("room.error.copyFailed"), "error");
+    }
+  }
+
+  async function handleUpdateNickname() {
+    if (!nickname.trim()) {
+      pushToast(t("room.error.enterNicknameShort"), "error");
+      return;
+    }
+    const res = await actions.updateNickname(nickname.trim());
+    if (!res?.ok) {
+      if (res) pushToast(res.error.message, "error");
+      return;
+    }
+    setStoredNickname(nickname.trim());
+    pushToast(t("room.toast.nicknameUpdated"), "success");
+    setNicknameModalOpen(false);
+  }
+
+  async function handleSelectQuiz(quizId: string) {
+    const res = await actions.selectQuiz(quizId);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+      return false;
+    }
+    pushToast(t("room.toast.quizSelected"), "success");
+    return true;
+  }
+
+  async function handleStartGame() {
+    const res = await actions.startGame();
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+    }
+  }
+
+  async function handleKick(playerId: string) {
+    const res = await actions.kickPlayer(playerId);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+    }
+  }
+
+  async function handleReviewJoinRequest(playerId: string, approve: boolean) {
+    const res = await actions.reviewJoinRequest(playerId, approve);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+      return;
+    }
+    pushToast(
+      approve ? t("room.toast.joinApproved") : t("room.toast.joinRejected"),
+      "success"
+    );
+  }
+
+  async function handleAssignTeam(playerId: string, teamId: TeamId | null) {
+    const res = await actions.assignTeam(playerId, teamId);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+    }
+  }
+
+  async function handleVoteRematch(vote: boolean) {
+    const res = await actions.voteRematch(vote);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+      return;
+    }
+    if (vote) {
+      pushToast(t("room.toast.rematchVote"), "success");
+    }
+  }
+
+  async function updateSettings(next: Partial<{
+    questionDurationSec: number;
+    revealDurationSec: number;
+    scoringMode: ScoringMode;
+    minPlayersToStart: number;
+    lateJoinPolicy: LateJoinPolicy;
+    roomPrivacy: RoomPrivacy;
+    hostApprovalRequired: boolean;
+    inviteCode: string;
+    teamModeEnabled: boolean;
+    teamCount: number;
+  }>) {
+    if (!room) return;
+
+    const updated = {
+      questionDurationSec: next.questionDurationSec ?? room.game.questionDurationSec,
+      revealDurationSec: next.revealDurationSec ?? room.game.revealDurationSec,
+      scoringMode: next.scoringMode ?? room.game.scoringMode,
+      minPlayersToStart: next.minPlayersToStart ?? room.game.minPlayersToStart,
+      lateJoinPolicy: next.lateJoinPolicy ?? room.game.lateJoinPolicy,
+      roomPrivacy: next.roomPrivacy ?? room.game.roomPrivacy,
+      hostApprovalRequired: next.hostApprovalRequired ?? room.game.hostApprovalRequired,
+      inviteCode: next.inviteCode ?? room.game.inviteCode ?? undefined,
+      teamModeEnabled: next.teamModeEnabled ?? room.game.teamModeEnabled,
+      teamCount: next.teamCount ?? room.game.teamCount,
+    };
+
+    if (!isHost) return;
+
+    const res = await actions.updateSettings(updated);
+    if (!res.ok) pushToast(res.error.message, "error");
+  }
+
+  async function handleSubmitAnswer(questionIndex: number, optionId: string) {
+    if (answerSubmitting) return;
+    setAnswerSubmitting(true);
+    const res = await actions.submitAnswer(questionIndex, optionId);
+    setAnswerSubmitting(false);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+      return;
+    }
+    playSfx("soft");
+    setLiveMessage(t("room.notice.answerSubmitted"));
+  }
+
+  function handleAnswerOptionKeyDown(
+    index: number,
+    event: KeyboardEvent<HTMLButtonElement>
+  ) {
+    const { key } = event;
+    if (key === "ArrowDown" || key === "ArrowRight") {
+      const next = Math.min(index + 1, answerOptionRefs.current.length - 1);
+      answerOptionRefs.current[next]?.focus();
+      event.preventDefault();
+    } else if (key === "ArrowUp" || key === "ArrowLeft") {
+      const prev = Math.max(index - 1, 0);
+      answerOptionRefs.current[prev]?.focus();
+      event.preventDefault();
+    }
+  }
+
+  const scoreboard = useMemo(() => {
+    if (!room) return [];
+    const scores = room.game.scores;
+    return room.players
+      .filter((player) => player.role === "player")
+      .map((player) => ({
+        id: player.id,
+        nickname: player.nickname,
+        score: scores[player.id] ?? 0,
+      }))
+      .sort((a, b) => b.score - a.score);
+  }, [room]);
+
+  useEffect(() => {
+    if (!hostNotice) return;
+    const timer = window.setTimeout(() => setHostNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [hostNotice]);
+
+  useEffect(() => {
+    if (!recoveryNotice || connectionStatus !== "connected") return;
+    const timer = window.setTimeout(() => setRecoveryNotice(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [recoveryNotice, connectionStatus]);
+
+  useEffect(() => {
+    if (!room || !state.playerId) return;
+    if (!["reveal", "leaderboard"].includes(room.game.phase)) return;
+    const currentRankIndex = scoreboard.findIndex((entry) => entry.id === state.playerId);
+    if (currentRankIndex < 0) return;
+    const currentRank = currentRankIndex + 1;
+    const previous = previousRank.current;
+    if (previous !== null) {
+      const delta = previous - currentRank;
+      setRankDelta(delta);
+      if (delta > 0) {
+        setLiveMessage(
+          t("room.notice.rankUp", { count: delta, suffix: delta === 1 ? "" : "s" })
+        );
+        playSfx("success");
+      } else if (delta < 0) {
+        const dropped = Math.abs(delta);
+        setLiveMessage(
+          t("room.notice.rankDown", {
+            count: dropped,
+            suffix: dropped === 1 ? "" : "s",
+          })
+        );
+      }
+    } else {
+      setRankDelta(null);
+    }
+    if (room.game.phase === "leaderboard") {
+      previousRank.current = currentRank;
+    }
+  }, [room, scoreboard, state.playerId, t, playSfx]);
+
+  useEffect(() => {
+    if (!room) return;
+    if (!["countdown", "question"].includes(room.game.phase)) return;
+    const seconds = Math.ceil(state.timeRemainingMs / 1000);
+    if (seconds <= 0 || seconds === previousAnnouncedSecond.current) return;
+    previousAnnouncedSecond.current = seconds;
+    if ([10, 5, 3, 2, 1].includes(seconds)) {
+      const label = getPhaseLabel(room.game.phase);
+      setLiveMessage(t("room.notice.secondsRemaining", { phase: label, seconds }));
+    }
+  }, [room?.game.phase, state.timeRemainingMs, room, getPhaseLabel, t]);
+
+  if (state.roomErrorCode === "ROOM_NOT_FOUND") {
+    return <RoomNotFoundView roomCode={roomCode} />;
+  }
+
+  function RoomNotFoundView({ roomCode }: { roomCode: string }) {
+    const router = useRouter();
+    const { pushToast } = useToast();
+    const { t } = useI18n();
+
+    const [nextCode, setNextCode] = useState(roomCode);
+
+    function normalize(code: string) {
+      return code.replace(/\s+/g, "").toUpperCase();
+    }
+
+    function goToRoom() {
+      const code = normalize(nextCode);
+      if (!code) {
+        pushToast(t("room.notFound.enterCode"), "error");
+        return;
+      }
+      router.replace(`/room/${encodeURIComponent(code)}`);
+    }
+
+    return (
+      <main
+        id="main-content"
+        className="min-h-screen bg-[radial-gradient(circle_at_top,_#f8fafc,_#e0f2fe,_#fee2e2)] px-6 py-12 text-slate-900"
+      >
+        <div className="mx-auto flex max-w-2xl flex-col gap-6">
+          <Card>
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-500">
+              {t("room.notFound.badge")}
+            </p>
+
+            <h1 className="mt-4 text-title font-display text-slate-900">
+              {t("room.notFound.title", { code: roomCode })}{" "}
+              <span className="rounded-full bg-white px-3 py-1 text-base font-semibold tracking-widest">
+                {roomCode}
+              </span>
+            </h1>
+
+            <p className="mt-2 text-body text-slate-600">
+              {t("room.notFound.subtitle")}
+            </p>
+
+            <div className="mt-6 grid gap-3">
+              <label className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                {t("room.notFound.tryAnother")}
+              </label>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input
+                  value={nextCode}
+                  onChange={(e) => setNextCode(normalize(e.target.value))}
+                  placeholder={t("room.notFound.placeholder")}
+                  className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold tracking-widest shadow-sm outline-none transition focus:border-slate-400"
+                  inputMode="text"
+                  autoCapitalize="characters"
+                />
+
+                <Button onClick={goToRoom} className="sm:w-40">
+                  {t("room.notFound.join")}
+                </Button>
+              </div>
+
+              <div className="mt-2 flex flex-wrap gap-3">
+                <Button variant="secondary" onClick={() => router.refresh()}>
+                  {t("room.notFound.retry")}
+                </Button>
+
+                <Button variant="secondary" onClick={() => router.replace("/create")}>
+                  {t("room.notFound.create")}
+                </Button>
+
+                <Button variant="secondary" onClick={() => router.replace("/")}>
+                  {t("room.notFound.back")}
+                </Button>
+              </div>
+
+              <p className="mt-2 text-xs text-slate-500">
+                {t("room.notFound.tip")}
+              </p>
+            </div>
+          </Card>
+        </div>
+      </main>
+    );
+  }
+
+  if (!room) {
+    return (
+      <main
+        id="main-content"
+        className="min-h-screen bg-[radial-gradient(circle_at_top,_#ecfeff,_#fef9c3,_#fce7f3)] px-6 py-10 text-slate-900"
+      >
+        <div className="mx-auto flex max-w-2xl flex-col gap-6">
+          <Card>
+            <h1 className="text-title font-display">{t("room.connecting.title")}</h1>
+            <p className="mt-2 text-body text-slate-600">{t("room.connecting.subtitle")}</p>
+          </Card>
+        </div>
+      </main>
+    );
+  }
+
+  const phase = room.game.phase;
+  const question = room.game.question;
+  const answered = room.game.answeredBy.includes(state.playerId ?? "");
+  const questionIndex = room.game.currentQuestionIndex;
+  const questionCount = room.game.questionCount;
+  const isPaused = room.game.paused;
+  const connectedPlayers = room.players.filter((player) => player.connected).length;
+  const connectedActivePlayers = room.players.filter(
+    (player) => player.connected && player.role === "player"
+  ).length;
+  const minPlayersToStart = room.game.minPlayersToStart;
+  const hasMinPlayers = connectedActivePlayers >= minPlayersToStart;
+  const meIsSpectator = me?.role === "spectator";
+
+  const activePhaseDuration = (() => {
+    switch (phase) {
+      case "countdown":
+        return room.game.countdownDurationSec * 1000;
+      case "question":
+        return room.game.questionDurationSec * 1000;
+      case "locked":
+        return room.game.lockDurationSec * 1000;
+      case "reveal":
+        return room.game.revealDurationSec * 1000;
+      case "leaderboard":
+        return room.game.leaderboardDurationSec * 1000;
+      default:
+        return 0;
+    }
+  })();
+
+  const timerProgress = activePhaseDuration
+    ? Math.max(0, Math.min(1, state.timeRemainingMs / activePhaseDuration))
+    : 0;
+
+  const topFive =
+    state.leaderboard?.topN ??
+    scoreboard.slice(0, 5).map((entry) => ({
+      playerId: entry.id,
+      nickname: entry.nickname,
+      score: entry.score,
+    }));
+
+  const yourRank =
+    state.leaderboard?.you?.rank ??
+    (state.playerId
+      ? scoreboard.findIndex((entry) => entry.id === state.playerId) + 1
+      : 0);
+  const yourScore =
+    state.leaderboard?.you?.score ??
+    (state.playerId
+      ? scoreboard.find((entry) => entry.id === state.playerId)?.score ?? 0
+      : 0);
+
+  const waitingForNextQuestion = Boolean(
+    state.playerId && room.game.waitingForNextQuestionBy.includes(state.playerId)
+  );
+  const waitingPlayersCount = room.game.waitingForNextQuestionBy.length;
+  const pendingJoinRequests = room.game.pendingJoinRequests;
+  const teamStandings = room.game.teamStandings;
+  const rematchVotes = room.game.rematchVotes;
+  const rematchVotesRequired = room.game.rematchVotesRequired;
+  const hasVotedRematch = Boolean(state.playerId && rematchVotes.includes(state.playerId));
+  const answerTargetCount = Math.max(
+    room.game.answeredBy.length,
+    room.players.filter(
+      (player) =>
+        player.connected &&
+        player.role === "player" &&
+        !room.game.waitingForNextQuestionBy.includes(player.id)
+    ).length
+  );
+
+  const showMidGameBanner =
+    !isHost &&
+    !meIsSpectator &&
+    phase !== "lobby" &&
+    phase !== "countdown" &&
+    !answered &&
+    !waitingForNextQuestion &&
+    phase !== "question";
+
+  const showAnswerNowBanner =
+    !isHost && !meIsSpectator && phase === "question" && !answered && !waitingForNextQuestion;
+  const connectionLabel =
+    connectionStatus === "connected"
+      ? t("room.connection.connected")
+      : connectionStatus === "reconnecting"
+        ? t("room.connection.reconnecting")
+        : t("room.connection.offline");
+  const rankChangeText =
+    rankDelta === null
+      ? null
+      : rankDelta > 0
+        ? `+${rankDelta}`
+        : rankDelta < 0
+          ? `-${Math.abs(rankDelta)}`
+          : "0";
+
+  return (
+    <main
+      id="main-content"
+      className="min-h-screen bg-[radial-gradient(circle_at_top,_#f8fafc,_#e0f2fe_35%,_#fde68a_75%,_#fecaca)] px-6 py-10 text-slate-900"
+    >
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveMessage}
+      </div>
+      <div className="mx-auto flex max-w-6xl flex-col gap-6">
+        {connectionStatus !== "connected" ? (
+          <div
+            className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            role="status"
+          >
+            <p>
+              {connectionStatus === "reconnecting"
+                ? t("room.notice.reconnecting")
+                : t("room.connection.offlineNotice")}
+            </p>
+            <div className="mt-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={reconnectLoading}
+                onClick={async () => {
+                  setReconnectLoading(true);
+                  await actions.reconnect();
+                  setReconnectLoading(false);
+                }}
+              >
+                {reconnectLoading ? t("common.loading") : t("room.connection.retryNow")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        {recoveryNotice && connectionStatus === "connected" ? (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            {recoveryNotice}
+          </div>
+        ) : null}
+        {hostNotice ? (
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+            {hostNotice}
+          </div>
+        ) : null}
+
+        {phase === "lobby" ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500">
+                  {t("room.phase.lobby")}
+                </p>
+                <h1 className="text-title font-display text-slate-900">Room {roomCode}</h1>
+                <p className="mt-2 text-body text-slate-600">
+                  {t("room.lobby.subtitle")}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span
+                  className={clsx(
+                    "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-widest",
+                    connectionStatus === "connected"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : connectionStatus === "reconnecting"
+                        ? "bg-amber-100 text-amber-700"
+                        : "bg-slate-200 text-slate-600"
+                  )}
+                >
+                  {connectionLabel}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={async () => {
+                    await actions.leaveRoom();
+                    router.replace("/");
+                  }}
+                >
+                  {t("common.leave")}
+                </Button>
+              </div>
+            </div>
+
+            {(isHost && !hostTipsDismissed) || (!isHost && !playerTipsDismissed) ? (
+              <Card>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {isHost ? t("room.onboarding.host.title") : t("room.onboarding.player.title")}
+                    </h2>
+                    <ul className="mt-3 grid gap-2 text-sm text-slate-700">
+                      {isHost ? (
+                        <>
+                          <li>• {t("room.onboarding.host.item1")}</li>
+                          <li>• {t("room.onboarding.host.item2")}</li>
+                          <li>• {t("room.onboarding.host.item3")}</li>
+                        </>
+                      ) : (
+                        <>
+                          <li>• {t("room.onboarding.player.item1")}</li>
+                          <li>• {t("room.onboarding.player.item2")}</li>
+                          <li>• {t("room.onboarding.player.item3")}</li>
+                        </>
+                      )}
+                    </ul>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={isHost ? dismissHostTips : dismissPlayerTips}
+                  >
+                    {t("room.onboarding.dismiss")}
+                  </Button>
+                </div>
+              </Card>
+            ) : null}
+
+            <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+              <div className="grid gap-6">
+                <Card>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+                        {t("room.share")}
+                      </p>
+                      <h2 className="mt-2 text-3xl font-semibold text-slate-900">
+                        {roomCode}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(roomCode, t("room.codeInput.label"))}
+                      className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-700"
+                    >
+                      {t("room.share.tapCopy")}
+                    </button>
+                  </div>
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleCopy(joinUrl, t("room.share.linkLabel"))}
+                    >
+                      {t("room.share.copyLink")}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleCopy(roomCode, t("room.codeInput.label"))}
+                    >
+                      {t("room.share.copyCode")}
+                    </Button>
+                  </div>
+                  <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-5">
+                    <QRCodeSVG value={joinUrl} size={140} bgColor="#ffffff" fgColor="#0f172a" />
+                    <p className="text-xs text-slate-500">{t("room.share.scan")}</p>
+                  </div>
+                </Card>
+
+                <Card>
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold">{t("room.players.title")}</h2>
+                    <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                      {t("room.players.connected", {
+                        connected: connectedPlayers,
+                        total: room.players.length,
+                        capacity: room.capacity,
+                      })}
+                    </span>
+                  </div>
+                  <div className="mt-6 grid gap-3">
+                    {room.players.map((player) => {
+                      const isRoomHost = player.id === room.hostId;
+                      const isYou = player.id === state.playerId;
+                      return (
+                        <div
+                          key={player.id}
+                          className={clsx(
+                            "fade-in flex items-center justify-between rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm",
+                            isYou && "border-slate-300 bg-slate-50"
+                          )}
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900">
+                              {player.nickname}
+                              {isYou ? ` · ${t("room.players.you")}` : ""}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {isRoomHost
+                                ? t("room.players.host")
+                                : player.role === "spectator"
+                                  ? t("room.players.spectator")
+                                  : t("room.players.player")}
+                              {player.teamId
+                                ? ` · ${t("room.players.team", { team: player.teamId })}`
+                                : ""}
+                              {!player.connected ? ` · ${t("room.players.offline")}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {isRoomHost ? (
+                              <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
+                                {t("room.players.host")}
+                              </span>
+                            ) : null}
+                            {isHost && room.game.teamModeEnabled && player.role === "player" ? (
+                              <select
+                                aria-label={t("room.players.assignTeam", {
+                                  name: player.nickname,
+                                })}
+                                value={player.teamId ?? ""}
+                                onChange={(event) =>
+                                  handleAssignTeam(
+                                    player.id,
+                                    (event.target.value || null) as TeamId | null
+                                  )
+                                }
+                                className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold"
+                              >
+                                <option value="">{t("room.players.noTeam")}</option>
+                                {Array.from({ length: room.game.teamCount }, (_, idx) =>
+                                  String.fromCharCode(65 + idx)
+                                ).map((team) => (
+                                  <option key={team} value={team}>
+                                    {t("room.players.team", { team })}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : null}
+                            {isHost && !isRoomHost ? (
+                              <button
+                                type="button"
+                                onClick={() => handleKick(player.id)}
+                                className="rounded-full border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-700"
+                              >
+                                {t("room.players.kick")}
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              </div>
+
+              <div className="grid gap-6">
+                <Card className="bg-slate-900 text-white">
+                  <h2 className="text-lg font-semibold">{t("room.quiz.title")}</h2>
+                  <p className="mt-2 text-sm text-slate-300">
+                    {quizPreview ? t("room.quiz.ready") : t("room.quiz.waiting")}
+                  </p>
+                  <div className="mt-6 rounded-2xl bg-white/10 px-5 py-4">
+                    <div className="text-xs uppercase tracking-[0.3em] text-slate-300">
+                      {t("room.quiz.label")}
+                    </div>
+                    <div className="mt-2 text-xl font-semibold">
+                      {quizPreview?.title ?? t("room.quiz.none")}
+                    </div>
+                    <div className="mt-2 text-xs text-slate-300">
+                      {quizPreview
+                        ? t("room.quiz.count", { count: quizPreview.questionCount })
+                        : t("room.quiz.pick")}
+                    </div>
+                  </div>
+                  {isHost ? (
+                    <div className="mt-6 grid gap-3">
+                      <Button variant="secondary" onClick={() => setQuizPickerOpen(true)}>
+                        {t("room.quiz.choose")}
+                      </Button>
+                      <Button
+                        onClick={handleStartGame}
+                        disabled={!room.game.selectedQuizId || !hasMinPlayers}
+                      >
+                        {t("room.quiz.start")}
+                      </Button>
+                      <p className="text-xs text-slate-300">
+                        {t("room.quiz.startRule", {
+                          min: minPlayersToStart,
+                          suffix: minPlayersToStart === 1 ? "" : "s",
+                          connected: connectedActivePlayers,
+                        })}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-6 rounded-2xl border border-white/20 px-4 py-3 text-sm text-slate-200">
+                      {t("room.quiz.waitHost")}
+                    </div>
+                  )}
+                </Card>
+
+                {isHost ? (
+                  <>
+                    <Card>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-lg font-semibold">{t("room.settings.title")}</h2>
+                        <p className="mt-1 text-sm text-slate-600">
+                          {t("room.settings.subtitle")}
+                        </p>
+                      </div>
+                      <div className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600">
+                        {room.game.questionDurationSec}s question · {room.game.revealDurationSec}s reveal
+                      </div>
+                    </div>
+
+                    <div className="mt-6 grid gap-4 sm:grid-cols-4">
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.questionTime")}
+                        <input
+                          type="range"
+                          min={5}
+                          max={60}
+                          value={room.game.questionDurationSec}
+                          onChange={(event) =>
+                            updateSettings({ questionDurationSec: Number(event.target.value) })
+                          }
+                        />
+                        <span className="text-xs text-slate-500">
+                          {room.game.questionDurationSec}s
+                        </span>
+                      </label>
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.revealTime")}
+                        <input
+                          type="range"
+                          min={3}
+                          max={15}
+                          value={room.game.revealDurationSec}
+                          onChange={(event) =>
+                            updateSettings({ revealDurationSec: Number(event.target.value) })
+                          }
+                        />
+                        <span className="text-xs text-slate-500">
+                          {room.game.revealDurationSec}s
+                        </span>
+                      </label>
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.scoring")}
+                        <select
+                          value={room.game.scoringMode}
+                          onChange={(event) =>
+                            updateSettings({ scoringMode: event.target.value as ScoringMode })
+                          }
+                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="speed">{t("room.settings.scoring.speed")}</option>
+                          <option value="flat">{t("room.settings.scoring.flat")}</option>
+                          <option value="none">{t("room.settings.scoring.none")}</option>
+                        </select>
+                      </label>
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.minPlayers")}
+                        <input
+                          type="range"
+                          min={1}
+                          max={Math.max(1, Math.min(room.capacity, 12))}
+                          value={room.game.minPlayersToStart}
+                          onChange={(event) =>
+                            updateSettings({ minPlayersToStart: Number(event.target.value) })
+                          }
+                        />
+                        <span className="text-xs text-slate-500">
+                          {room.game.minPlayersToStart}
+                        </span>
+                      </label>
+                    </div>
+                    <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.lateJoinPolicy")}
+                        <select
+                          value={room.game.lateJoinPolicy}
+                          onChange={(event) =>
+                            updateSettings({ lateJoinPolicy: event.target.value as LateJoinPolicy })
+                          }
+                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="next_question">
+                            {t("room.settings.lateJoin.next_question")}
+                          </option>
+                          <option value="spectator">
+                            {t("room.settings.lateJoin.spectator")}
+                          </option>
+                          <option value="blocked">{t("room.settings.lateJoin.blocked")}</option>
+                        </select>
+                      </label>
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.roomPrivacy")}
+                        <select
+                          value={room.game.roomPrivacy}
+                          onChange={(event) =>
+                            updateSettings({ roomPrivacy: event.target.value as RoomPrivacy })
+                          }
+                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="public">{t("room.settings.privacy.public")}</option>
+                          <option value="private">{t("room.settings.privacy.private")}</option>
+                          <option value="invite_only">
+                            {t("room.settings.privacy.invite_only")}
+                          </option>
+                        </select>
+                      </label>
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.teamMode")}
+                        <select
+                          value={room.game.teamModeEnabled ? "on" : "off"}
+                          onChange={(event) =>
+                            updateSettings({ teamModeEnabled: event.target.value === "on" })
+                          }
+                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="off">{t("room.settings.disabled")}</option>
+                          <option value="on">{t("room.settings.enabled")}</option>
+                        </select>
+                      </label>
+                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                        {t("room.settings.teamCount")}
+                        <select
+                          value={room.game.teamCount}
+                          onChange={(event) =>
+                            updateSettings({ teamCount: Number(event.target.value) })
+                          }
+                          disabled={!room.game.teamModeEnabled}
+                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-60"
+                        >
+                          <option value={2}>{t("room.settings.teams2")}</option>
+                          <option value={3}>{t("room.settings.teams3")}</option>
+                          <option value={4}>{t("room.settings.teams4")}</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="mt-4 grid gap-3">
+                      <label className="inline-flex items-center gap-3 text-sm font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={room.game.hostApprovalRequired}
+                          onChange={(event) =>
+                            updateSettings({ hostApprovalRequired: event.target.checked })
+                          }
+                        />
+                        {t("room.settings.hostApproval")}
+                      </label>
+                      {room.game.roomPrivacy === "invite_only" ? (
+                        <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                          {t("room.settings.inviteCode")}
+                          <input
+                            value={room.game.inviteCode ?? ""}
+                            onChange={(event) =>
+                              updateSettings({ inviteCode: event.target.value.toUpperCase() })
+                            }
+                            className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm tracking-wider"
+                            maxLength={12}
+                          />
+                        </label>
+                      ) : null}
+                    </div>
+                      <p className="mt-4 text-xs text-slate-500">
+                        {t("room.settings.serverEnforced")}
+                      </p>
+                    </Card>
+                    {pendingJoinRequests.length > 0 ? (
+                      <Card>
+                        <h2 className="text-lg font-semibold">{t("room.joinRequests.title")}</h2>
+                        <p className="mt-1 text-sm text-slate-600">
+                          {t("room.joinRequests.subtitle")}
+                        </p>
+                        <div className="mt-4 grid gap-3">
+                          {pendingJoinRequests.map((request) => (
+                            <div
+                              key={request.playerId}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"
+                            >
+                              <div>
+                                <p className="text-sm font-semibold text-slate-900">{request.nickname}</p>
+                                <p className="text-xs text-slate-500">
+                                  {t("room.joinRequests.requested", {
+                                    time: new Date(request.requestedAt).toLocaleTimeString(),
+                                  })}
+                                </p>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => handleReviewJoinRequest(request.playerId, false)}
+                                >
+                                  {t("room.joinRequests.reject")}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleReviewJoinRequest(request.playerId, true)}
+                                >
+                                  {t("room.joinRequests.approve")}
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </Card>
+                    ) : null}
+                  </>
+                ) : (
+                  <Card>
+                    <h2 className="text-lg font-semibold">{t("room.ready.title")}</h2>
+                    <p className="mt-2 text-sm text-slate-600">
+                      {t("room.ready.subtitle")}
+                    </p>
+                    <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                      {t("room.ready.policy", {
+                        lateJoin: t(`room.settings.lateJoin.${room.game.lateJoinPolicy}`),
+                        privacy: t(`room.settings.privacy.${room.game.roomPrivacy}`),
+                      })}
+                    </div>
+                    <Button
+                      variant="secondary"
+                      className="mt-4"
+                      onClick={() => setNicknameModalOpen(true)}
+                    >
+                      {t("room.ready.changeNickname")}
+                    </Button>
+                  </Card>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-rose-500">
+                  {getPhaseLabel(phase)}
+                </p>
+                <h1 className="text-title font-display text-slate-900">Room {roomCode}</h1>
+                <p className="mt-2 text-body text-slate-600">
+                  {t("room.progress.questionOf", {
+                    current: Math.min(questionIndex + 1, questionCount),
+                    total: questionCount || "—",
+                  })}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                {activePhaseDuration ? (
+                  <span
+                    className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-white"
+                    aria-live="off"
+                    aria-label={t("room.progress.timerAria", {
+                      seconds: Math.ceil(state.timeRemainingMs / 1000),
+                    })}
+                  >
+                    {Math.ceil(state.timeRemainingMs / 1000)}s
+                  </span>
+                ) : null}
+                <span
+                  className={clsx(
+                    "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-widest",
+                    connectionStatus === "connected"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : connectionStatus === "reconnecting"
+                        ? "bg-amber-100 text-amber-700"
+                        : "bg-slate-200 text-slate-600"
+                  )}
+                >
+                  {connectionLabel}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="h-2 overflow-hidden rounded-full bg-white/70"
+              role="progressbar"
+              aria-label={t("room.progress.timer")}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(timerProgress * 100)}
+            >
+              <div
+                className="h-full rounded-full bg-slate-900 transition-[width] duration-200 motion-reduce:transition-none"
+                style={{ width: `${timerProgress * 100}%` }}
+              />
+            </div>
+
+            {state.gameError ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                {state.gameError}
+              </div>
+            ) : null}
+
+            {meIsSpectator ? (
+              <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+                {t("room.banner.spectating")}
+              </div>
+            ) : null}
+
+            {waitingForNextQuestion ? (
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+                {t("room.banner.waitNextQuestion")}
+              </div>
+            ) : null}
+
+            {isHost && waitingPlayersCount > 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+                {t("room.banner.waitingPlayers", {
+                  count: waitingPlayersCount,
+                  suffix: waitingPlayersCount === 1 ? "" : "s",
+                })}
+              </div>
+            ) : null}
+
+            {showMidGameBanner ? (
+              <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+                {t("room.banner.midGame")}
+              </div>
+            ) : null}
+
+            {showAnswerNowBanner ? (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {t("room.banner.answerNow")}
+              </div>
+            ) : null}
+
+            {phase === "countdown" ? (
+              <Card className="text-center">
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+                  {t("room.countdown.title")}
+                </p>
+                <h2 className="mt-4 text-5xl font-semibold text-slate-900">
+                  {Math.max(1, Math.ceil(state.timeRemainingMs / 1000))}
+                </h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  {t("room.countdown.subtitle")}
+                </p>
+              </Card>
+            ) : null}
+
+            {phase === "question" && question ? (
+              <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+                <Card>
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold">{t("room.question.title")}</h2>
+                    <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                      {t("room.question.answers", {
+                        count: room.game.answeredBy.length,
+                        target: answerTargetCount,
+                      })}
+                    </span>
+                  </div>
+                  <p className="mt-4 text-xl font-semibold text-slate-900">
+                    {question.prompt}
+                  </p>
+                  {question.image ? (
+                    <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100">
+                      <Image
+                        src={question.image}
+                        alt={t("room.question.imageAlt")}
+                        width={1280}
+                        height={720}
+                        quality={75}
+                        loading="eager"
+                        sizes="(max-width: 1024px) 100vw, 60vw"
+                        className="h-64 w-full object-cover"
+                      />
+                    </div>
+                  ) : null}
+                  {isPaused ? (
+                    <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                      {t("room.question.paused")}
+                    </div>
+                  ) : null}
+                </Card>
+
+                <Card>
+                  <h2 className="text-lg font-semibold">{t("room.answers.title")}</h2>
+                  <div
+                    className="mt-4 grid gap-3"
+                    role="radiogroup"
+                    aria-label={t("room.answers.groupLabel")}
+                  >
+                    {question.options.map((option, index) => {
+                      const isSelected = state.yourAnswer === option.id;
+                      const disabled =
+                        answered || isPaused || answerSubmitting || waitingForNextQuestion || meIsSpectator;
+                      return (
+                        <button
+                          key={option.id}
+                          ref={(el) => {
+                            answerOptionRefs.current[index] = el;
+                          }}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => handleSubmitAnswer(questionIndex, option.id)}
+                          onKeyDown={(event) => handleAnswerOptionKeyDown(index, event)}
+                          disabled={disabled}
+                          className={clsx(
+                            "min-h-14 rounded-2xl border px-4 py-4 text-left text-base font-semibold shadow-sm transition motion-reduce:transition-none",
+                            disabled
+                              ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
+                              : "border-slate-200 bg-white hover:-translate-y-0.5 active:translate-y-0",
+                            isSelected && "border-slate-900 bg-slate-900 text-white"
+                          )}
+                        >
+                          <div
+                            className={clsx(
+                              "text-xs uppercase tracking-[0.3em]",
+                              isSelected ? "text-slate-200" : "text-slate-500"
+                            )}
+                          >
+                            {option.id}
+                          </div>
+                          <div className="mt-2 text-lg">{option.text}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {answerSubmitting ? (
+                    <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+                      {t("room.answers.submitting")}
+                    </div>
+                  ) : null}
+                  {answered ? (
+                    <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                      {t("room.answers.submitted")}
+                    </div>
+                  ) : null}
+                </Card>
+              </div>
+            ) : null}
+
+            {phase === "locked" ? (
+              <Card>
+                <h2 className="text-lg font-semibold">{t("room.locked.title")}</h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  {t("room.locked.subtitle")}
+                </p>
+                {state.yourAnswer ? (
+                  <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
+                    {t("room.locked.choice", { choice: state.yourAnswer })}
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                    {t("room.locked.none")}
+                  </div>
+                )}
+              </Card>
+            ) : null}
+
+            {phase === "reveal" && question ? (
+              <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+                <Card>
+                  <h2 className="text-lg font-semibold">{t("room.reveal.title")}</h2>
+                  <p className="mt-4 text-xl font-semibold text-slate-900">
+                    {question.prompt}
+                  </p>
+                  <div className="mt-4 grid gap-2">
+                    {question.options.map((option) => {
+                      const isCorrect = option.id === room.game.correctOptionId;
+                      const isChoice =
+                        option.id === (state.answerResult?.yourChoice ?? state.yourAnswer);
+                      return (
+                        <div
+                          key={option.id}
+                          className={clsx(
+                            "rounded-2xl border px-4 py-3 text-sm font-semibold",
+                            isCorrect
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                              : isChoice
+                                ? "border-amber-200 bg-amber-50 text-amber-900"
+                                : "border-slate-200 bg-slate-50 text-slate-600"
+                          )}
+                        >
+                          {option.id} · {option.text}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+                    {state.answerResult
+                      ? state.answerResult.isCorrect
+                        ? t("room.reveal.correct", {
+                            points: state.answerResult.pointsEarned,
+                          })
+                        : t("room.reveal.try", {
+                            points: state.answerResult.pointsEarned,
+                          })
+                      : t("room.reveal.earned", {
+                          points: room.game.lastPoints[state.playerId ?? ""] ?? 0,
+                        })}
+                  </div>
+                </Card>
+
+                <Card>
+                  <h2 className="text-lg font-semibold">{t("room.leaderboard.title")}</h2>
+                  <div className="mt-4 grid gap-3">
+                    {topFive.map((entry, idx) => (
+                      <ScoreRow
+                        key={entry.playerId}
+                        rank={idx + 1}
+                        nickname={entry.nickname}
+                        score={entry.score}
+                        highlight={entry.playerId === state.playerId}
+                      />
+                    ))}
+                  </div>
+                  {state.playerId ? (
+                    <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                      {t("room.leaderboard.yourRank", {
+                        rank: yourRank || "—",
+                        score: yourScore,
+                        change: rankChangeText ? ` · ${rankChangeText}` : "",
+                      })}
+                    </div>
+                  ) : null}
+                  {room.game.teamModeEnabled && teamStandings.length > 0 ? (
+                    <div className="mt-4">
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                        {t("room.leaderboard.teamStandings")}
+                      </p>
+                      <div className="mt-3 grid gap-2">
+                        {teamStandings.map((team, idx) => (
+                          <div
+                            key={team.teamId}
+                            className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
+                          >
+                            {t("room.leaderboard.teamLine", {
+                              rank: idx + 1,
+                              team: team.teamName,
+                              score: team.score,
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </Card>
+              </div>
+            ) : null}
+
+            {phase === "leaderboard" ? (
+              <Card>
+                <h2 className="text-lg font-semibold">{t("room.leaderboard.title")}</h2>
+                <p className="mt-2 text-sm text-slate-600">{t("room.leaderboard.roundScores")}</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {topFive.map((entry, idx) => (
+                    <ScoreRow
+                      key={entry.playerId}
+                      rank={idx + 1}
+                      nickname={entry.nickname}
+                      score={entry.score}
+                      highlight={entry.playerId === state.playerId}
+                    />
+                  ))}
+                </div>
+                {state.playerId ? (
+                  <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                    {t("room.leaderboard.yourRank", {
+                      rank: yourRank || "—",
+                      score: yourScore,
+                      change: rankChangeText ? ` · ${rankChangeText}` : "",
+                    })}
+                  </div>
+                ) : null}
+                {room.game.teamModeEnabled && teamStandings.length > 0 ? (
+                  <div className="mt-4 grid gap-2">
+                    {teamStandings.map((team, idx) => (
+                      <div
+                        key={team.teamId}
+                        className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
+                      >
+                        {t("room.leaderboard.teamLineVerbose", {
+                          rank: idx + 1,
+                          team: team.teamName,
+                          score: team.score,
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </Card>
+            ) : null}
+
+            {phase === "finished" ? (
+              <Card>
+                <h2 className="text-lg font-semibold">{t("room.finished.title")}</h2>
+                <p className="mt-2 text-sm text-slate-600">{t("room.finished.scores")}</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {scoreboard.map((entry, idx) => (
+                    <ScoreRow
+                      key={entry.id}
+                      rank={idx + 1}
+                      nickname={entry.nickname}
+                      score={entry.score}
+                      highlight={entry.id === state.playerId}
+                    />
+                  ))}
+                </div>
+                {room.game.teamModeEnabled && teamStandings.length > 0 ? (
+                  <div className="mt-4 grid gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                      {t("room.finished.teamPodium")}
+                    </p>
+                    {teamStandings.map((team, idx) => (
+                      <div
+                        key={team.teamId}
+                        className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
+                      >
+                        {t("room.leaderboard.teamLine", {
+                          rank: idx + 1,
+                          team: team.teamName,
+                          score: team.score,
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {!meIsSpectator ? (
+                  <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+                    {t("room.finished.rematchVotes", {
+                      votes: rematchVotes.length,
+                      required: rematchVotesRequired,
+                    })}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => handleVoteRematch(true)}
+                        disabled={hasVotedRematch}
+                      >
+                        {hasVotedRematch ? t("room.finished.voted") : t("room.finished.vote")}
+                      </Button>
+                      {hasVotedRematch ? (
+                        <Button size="sm" variant="secondary" onClick={() => handleVoteRematch(false)}>
+                          {t("room.finished.removeVote")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </Card>
+            ) : null}
+
+            {isHost ? (
+              <Card>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">{t("room.hostControls.title")}</h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {t("room.hostControls.answers", {
+                        count: room.game.answeredBy.length,
+                        target: answerTargetCount,
+                      })}
+                    </p>
+                  </div>
+                  {phase !== "finished" ? (
+                    <div className="flex flex-wrap gap-3">
+                      {isPaused ? (
+                        <Button variant="secondary" onClick={actions.resumeGame} className="min-h-12">
+                          {t("room.hostControls.resume")}
+                        </Button>
+                      ) : (
+                        <Button variant="secondary" onClick={actions.pauseGame} className="min-h-12">
+                          {t("room.hostControls.pause")}
+                        </Button>
+                      )}
+                      <Button onClick={actions.nextPhase} className="min-h-12">
+                        {t("room.hostControls.next")}
+                      </Button>
+                      <Button variant="destructive" onClick={actions.endGame} className="min-h-12">
+                        {t("room.hostControls.end")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {phase === "finished" ? (
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <Button variant="secondary" onClick={actions.quickResetGame}>
+                      {t("room.hostControls.quickReset")}
+                    </Button>
+                    <Button onClick={actions.startGame}>{t("room.hostControls.restart")}</Button>
+                  </div>
+                ) : null}
+              </Card>
+            ) : null}
+          </>
+        )}
+      </div>
+
+      <QuizPicker
+        open={quizPickerOpen}
+        selectedQuizId={room.game.selectedQuizId}
+        onClose={() => setQuizPickerOpen(false)}
+        onSelect={handleSelectQuiz}
+      />
+
+      {showJoinOverlay ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 px-4 py-6 backdrop-blur sm:items-center">
+          <div
+            ref={joinDialogRef}
+            tabIndex={-1}
+            className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-[32px] bg-white p-6 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="join-room-title"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+              {t("room.joinOverlay.title")}
+            </p>
+            <h2 id="join-room-title" className="mt-2 text-2xl font-semibold text-slate-900">
+              Room {roomCode}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">{t("room.joinOverlay.subtitle")}</p>
+            <div className="mt-5 grid gap-4">
+              <RoomCodeInput
+                value={roomCode}
+                onChange={() => {}}
+                disabled
+                label={t("room.joinOverlay.code")}
+              />
+              <input
+                value={nicknameValue}
+                onChange={(event) => setNickname(event.target.value)}
+                placeholder={t("room.joinOverlay.nickname.placeholder")}
+                className="min-h-12 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base shadow-sm outline-none transition focus:border-slate-400"
+              />
+              {room.game.roomPrivacy === "invite_only" ? (
+                <input
+                  value={inviteCodeInput}
+                  onChange={(event) => setInviteCodeInput(event.target.value.toUpperCase())}
+                  placeholder={t("room.joinOverlay.invite.placeholder")}
+                  className="min-h-12 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base tracking-widest shadow-sm outline-none transition focus:border-slate-400"
+                />
+              ) : null}
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={joinAsSpectator}
+                  onChange={(event) => setJoinAsSpectator(event.target.checked)}
+                />
+                {t("room.joinOverlay.spectator")}
+              </label>
+              {room.game.hostApprovalRequired ? (
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs text-indigo-900">
+                  {t("room.joinOverlay.hostApproval")}
+                </div>
+              ) : null}
+              {joinError ? (
+                <div
+                  className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+                  role="alert"
+                >
+                  {joinError}
+                </div>
+              ) : null}
+              <div className="flex flex-wrap gap-3">
+                <Button variant="secondary" onClick={() => router.push("/")}
+                >
+                  {t("room.joinOverlay.back")}
+                </Button>
+                <Button onClick={handleJoin} disabled={joinLoading} className="flex-1">
+                  {joinLoading ? t("join.joining") : t("common.join")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {nicknameModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 px-4 py-6 backdrop-blur sm:items-center">
+          <div
+            ref={nicknameDialogRef}
+            tabIndex={-1}
+            className="max-h-[90vh] w-full max-w-md overflow-auto rounded-[32px] bg-white p-6 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="nickname-modal-title"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+              {t("room.nicknameModal.title")}
+            </p>
+            <h2 id="nickname-modal-title" className="mt-2 text-2xl font-semibold text-slate-900">
+              {t("room.nicknameModal.heading")}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">{t("room.nicknameModal.subtitle")}</p>
+            <div className="mt-5 grid gap-4">
+              <input
+                value={nicknameValue}
+                onChange={(event) => setNickname(event.target.value)}
+                placeholder={t("room.joinOverlay.nickname.placeholder")}
+                className="min-h-12 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base shadow-sm outline-none transition focus:border-slate-400"
+              />
+              <div className="flex flex-wrap gap-3">
+                <Button variant="secondary" onClick={() => setNicknameModalOpen(false)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button onClick={handleUpdateNickname} className="flex-1">
+                  {t("common.save")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </main>
+  );
+}

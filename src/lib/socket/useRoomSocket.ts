@@ -1,0 +1,431 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  LateJoinPolicy,
+  RoomAck,
+  RoomPrivacy,
+  RoomState,
+  ScoringMode,
+  TeamId,
+} from "../realtime/events";
+import {
+  connectSocket,
+  getSocket,
+  getStoredNickname,
+  requestAuth,
+  setStoredNickname,
+  setStoredRoomCode,
+  subscribe,
+  subscribeConnectionStatus,
+} from "./client";
+
+type ConnectionStatus = "connected" | "reconnecting" | "disconnected";
+
+export type LeaderboardSnapshot = {
+  topN: Array<{ playerId: string; nickname: string; score: number }>;
+  you: { rank: number; score: number } | null;
+  teamTopN: Array<{ teamId: TeamId; teamName: string; score: number }>;
+  yourTeam: { teamId: TeamId; teamName: string; rank: number; score: number } | null;
+};
+
+export type AnswerResult = {
+  correctKey: string | null;
+  yourChoice: string | null;
+  pointsEarned: number;
+  isCorrect: boolean;
+};
+
+export type RoomSocketState = {
+  room: RoomState | null;
+  playerId: string | null;
+  timeRemainingMs: number;
+  yourAnswer: string | null;
+  answerResult: AnswerResult | null;
+  leaderboard: LeaderboardSnapshot | null;
+  roomError: string | null;
+  roomErrorCode?: string;
+  gameError: string | null;
+};
+
+export function useRoomSocket(code: string) {
+  const [state, setState] = useState<RoomSocketState>({
+    room: null,
+    playerId: null,
+    timeRemainingMs: 0,
+    yourAnswer: null,
+    answerResult: null,
+    leaderboard: null,
+    roomError: null,
+    roomErrorCode: undefined,
+    gameError: null,
+  });
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(
+    "disconnected"
+  );
+
+  const lastPhaseChangeRef = useRef<number | null>(null);
+  const playerIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    playerIdRef.current = state.playerId;
+  }, [state.playerId]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap() {
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/exists`);
+        const data = (await res.json()) as { exists: boolean };
+
+        if (!active) return;
+
+        if (!data.exists) {
+          setState((prev) => ({
+            ...prev,
+            room: null,
+            roomError: "This room no longer exists.",
+            roomErrorCode: "ROOM_NOT_FOUND",
+          }));
+          return;
+        }
+      } catch {
+      }
+
+      await connectSocket({ code, nickname: getStoredNickname() || undefined });
+      const auth = await requestAuth({ code });
+
+      if (!active) return;
+
+      setState((prev) => ({ ...prev, playerId: auth.playerId ?? null }));
+    }
+
+    void bootstrap();
+
+    return () => {
+      active = false;
+    };
+  }, [code]);
+
+  useEffect(() => {
+    const offSnapshot = subscribe("room:snapshot", (payload) => {
+      if (payload.room.code !== code) return;
+      setState((prev) => {
+        const phaseChanged = payload.room.game.phaseChangeId !== lastPhaseChangeRef.current;
+        if (phaseChanged) {
+          lastPhaseChangeRef.current = payload.room.game.phaseChangeId;
+        }
+        const shouldResetAnswer =
+          phaseChanged &&
+          (payload.room.game.phase === "countdown" ||
+            payload.room.game.phase === "question");
+        const shouldResetLeaderboard =
+          phaseChanged &&
+          (payload.room.game.phase === "leaderboard" ||
+            payload.room.game.phase === "finished");
+        const isAnswered = payload.room.game.answeredBy.includes(
+          playerIdRef.current ?? ""
+        );
+        return {
+          ...prev,
+          room: payload.room,
+          timeRemainingMs: payload.timeRemainingMs ?? 0,
+          roomError: null,
+          roomErrorCode: undefined,
+          yourAnswer:
+            payload.yourAnswer?.submitted && payload.yourAnswer.optionKey
+              ? payload.yourAnswer.optionKey
+              : shouldResetAnswer && !isAnswered
+                ? null
+                : prev.yourAnswer,
+          answerResult: shouldResetAnswer ? null : prev.answerResult,
+          leaderboard: shouldResetLeaderboard ? null : prev.leaderboard,
+        };
+      });
+    });
+    const offRoomError = subscribe("room:error", (payload) => {
+      setState((prev) => ({
+        ...prev,
+        roomError: payload.message,
+        roomErrorCode: payload.code,
+      }));
+    });
+    const offGameError = subscribe("game:error", (payload) => {
+      setState((prev) => ({ ...prev, gameError: payload.message }));
+    });
+    const offTick = subscribe("game:tick", (payload) => {
+      setState((prev) => ({ ...prev, timeRemainingMs: payload.timeRemainingMs ?? 0 }));
+    });
+    const offAnswerResult = subscribe("answer:result", (payload) => {
+      setState((prev) => ({ ...prev, answerResult: payload }));
+    });
+    const offLeaderboard = subscribe("leaderboard:update", (payload) => {
+      setState((prev) => ({
+        ...prev,
+        leaderboard: {
+          topN: payload.topN,
+          you: payload.you ?? null,
+          teamTopN: payload.teamTopN ?? [],
+          yourTeam: payload.yourTeam ?? null,
+        },
+      }));
+    });
+    const offStatus = subscribeConnectionStatus(setConnectionStatus);
+
+    return () => {
+      offSnapshot();
+      offRoomError();
+      offGameError();
+      offTick();
+      offAnswerResult();
+      offLeaderboard();
+      offStatus();
+    };
+  }, [code]);
+
+  const me = useMemo(() => {
+    if (!state.room || !state.playerId) return null;
+    return state.room.players.find((player) => player.id === state.playerId) ?? null;
+  }, [state.room, state.playerId]);
+
+  const isHost = Boolean(
+    state.room?.hostId && state.playerId && state.room.hostId === state.playerId
+  );
+
+  const joinRoom = useCallback(
+    async (nickname: string, options?: { inviteCode?: string; asSpectator?: boolean }) => {
+      const trimmed = nickname.trim();
+      if (!trimmed) {
+        return {
+          ok: false,
+          error: { code: "NICKNAME_REQUIRED", message: "Enter a nickname." },
+        } satisfies RoomAck;
+      }
+      setStoredNickname(trimmed);
+      const s = getSocket() ?? (await connectSocket({ code, nickname: trimmed }));
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("room:join", { code, nickname: trimmed, ...options }, (res) => {
+          if (res.ok) {
+            setStoredRoomCode(res.room.code);
+            setState((prev) => ({ ...prev, room: res.room }));
+          }
+          resolve(res);
+        });
+      });
+    },
+    [code]
+  );
+
+  const leaveRoom = useCallback(async () => {
+    const s = getSocket();
+
+    await new Promise<void>((resolve) => {
+      s.emit("room:leave", { code }, () => resolve());
+    });
+
+    setStoredRoomCode("");
+
+    setState((prev) => ({
+      ...prev,
+      room: null,
+      roomError: null,
+      roomErrorCode: undefined,
+      gameError: null,
+      timeRemainingMs: 0,
+      yourAnswer: null,
+      answerResult: null,
+      leaderboard: null,
+    }));
+  }, [code]);
+
+  const updateNickname = useCallback(
+    async (nickname: string) => {
+      const trimmed = nickname.trim();
+      if (!trimmed) return null;
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit(
+          "player:updateNickname",
+          { code, nickname: trimmed },
+          (res) => {
+            if (res.ok) {
+              setStoredNickname(trimmed);
+              setState((prev) => ({ ...prev, room: res.room }));
+            }
+            resolve(res);
+          }
+        );
+      });
+    },
+    [code]
+  );
+
+  const kickPlayer = useCallback(
+    async (playerId: string) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("room:kick", { code, playerId }, resolve);
+      });
+    },
+    [code]
+  );
+
+  const selectQuiz = useCallback(
+    async (quizId: string) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("quiz:select", { code, quizId }, resolve);
+      });
+    },
+    [code]
+  );
+
+  const updateSettings = useCallback(
+    async (settings: {
+      questionDurationSec: number;
+      revealDurationSec: number;
+      scoringMode: ScoringMode;
+      minPlayersToStart: number;
+      lateJoinPolicy: LateJoinPolicy;
+      roomPrivacy: RoomPrivacy;
+      hostApprovalRequired: boolean;
+      inviteCode?: string;
+      teamModeEnabled: boolean;
+      teamCount: number;
+    }) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("game:updateSettings", { code, ...settings }, resolve);
+      });
+    },
+    [code]
+  );
+
+  const reviewJoinRequest = useCallback(
+    async (playerId: string, approve: boolean) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("room:reviewJoinRequest", { code, playerId, approve }, resolve);
+      });
+    },
+    [code]
+  );
+
+  const assignTeam = useCallback(
+    async (playerId: string, teamId: TeamId | null) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("team:assign", { code, playerId, teamId }, resolve);
+      });
+    },
+    [code]
+  );
+
+  const startGame = useCallback(async () => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:start", { code }, resolve);
+    });
+  }, [code]);
+
+  const submitAnswer = useCallback(
+    async (questionIndex: number, optionKey: string) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("answer:submit", { code, questionIndex, optionKey }, (res) => {
+          if (res.ok) {
+            setState((prev) => ({
+              ...prev,
+              room: res.room,
+              yourAnswer: optionKey,
+            }));
+          }
+          resolve(res);
+        });
+      });
+    },
+    [code]
+  );
+
+  const nextPhase = useCallback(async () => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:next", { code }, resolve);
+    });
+  }, [code]);
+
+  const pauseGame = useCallback(async () => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:pause", { code }, resolve);
+    });
+  }, [code]);
+
+  const resumeGame = useCallback(async () => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:resume", { code }, resolve);
+    });
+  }, [code]);
+
+  const endGame = useCallback(async () => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:end", { code }, resolve);
+    });
+  }, [code]);
+
+  const restartGame = useCallback(async () => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:restart", { code }, resolve);
+    });
+  }, [code]);
+
+  const quickResetGame = useCallback(async () => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:quickReset", { code }, resolve);
+    });
+  }, [code]);
+
+  const voteRematch = useCallback(async (vote: boolean) => {
+    const s = getSocket();
+    return new Promise<RoomAck>((resolve) => {
+      s.emit("game:rematchVote", { code, vote }, resolve);
+    });
+  }, [code]);
+
+  const reconnect = useCallback(async () => {
+    await connectSocket({ code, nickname: getStoredNickname() || undefined });
+    await requestAuth({ code });
+  }, [code]);
+
+  return {
+    state,
+    me,
+    isHost,
+    connectionStatus,
+    actions: {
+      joinRoom,
+      leaveRoom,
+      updateNickname,
+      kickPlayer,
+      reviewJoinRequest,
+      assignTeam,
+      selectQuiz,
+      updateSettings,
+      startGame,
+      submitAnswer,
+      nextPhase,
+      pauseGame,
+      resumeGame,
+      endGame,
+      restartGame,
+      quickResetGame,
+      voteRematch,
+      reconnect,
+    },
+  };
+}

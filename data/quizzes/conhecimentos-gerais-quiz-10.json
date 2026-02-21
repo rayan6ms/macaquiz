@@ -1,0 +1,287 @@
+{
+  "id": "conhecimentos-gerais-quiz-10",
+  "title": "Conhecimentos gerais (Toda Matéria) — Jogo 4",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Palavra “paz” soletrada através do alfabeto fonético da Otan:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pá - amor - zuuum"
+        },
+        {
+          "id": "B",
+          "text": "Pisces - alfa - zelo"
+        },
+        {
+          "id": "C",
+          "text": "Paz - Aurélio - zulu"
+        },
+        {
+          "id": "D",
+          "text": "Papa - alfa - zulu"
+        },
+        {
+          "id": "E",
+          "text": "Delta - Charlie - ômega"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "O Dia do Fico é anualmente celebrado em que data?",
+      "options": [
+        {
+          "id": "A",
+          "text": "7 de setembro"
+        },
+        {
+          "id": "B",
+          "text": "19 de abril"
+        },
+        {
+          "id": "C",
+          "text": "19 de novembro"
+        },
+        {
+          "id": "D",
+          "text": "9 de janeiro"
+        },
+        {
+          "id": "E",
+          "text": "1º de maio"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Listras azuis e brancas intercaladas e um sol no canto superior esquerdo caracterizam a bandeira de qual país da América do Sul?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Argentina"
+        },
+        {
+          "id": "B",
+          "text": "Brasil"
+        },
+        {
+          "id": "C",
+          "text": "Uruguai"
+        },
+        {
+          "id": "D",
+          "text": "Namíbia"
+        },
+        {
+          "id": "E",
+          "text": "Japão"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Complete a frase: ___ ao vencedor!",
+      "options": [
+        {
+          "id": "A",
+          "text": "Quimeras"
+        },
+        {
+          "id": "B",
+          "text": "Cócoras"
+        },
+        {
+          "id": "C",
+          "text": "Oblações"
+        },
+        {
+          "id": "D",
+          "text": "Alvíssaras"
+        },
+        {
+          "id": "E",
+          "text": "Apupos"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "As cantigas de Escárnio e Maldizer pertencem a qual escola literária?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Modernismo"
+        },
+        {
+          "id": "B",
+          "text": "Classicismo"
+        },
+        {
+          "id": "C",
+          "text": "Barroco"
+        },
+        {
+          "id": "D",
+          "text": "Quinhentismo"
+        },
+        {
+          "id": "E",
+          "text": "Trovadorismo"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Quantos dias, aproximadamente, a Lua demora para dar uma volta à Terra?",
+      "options": [
+        {
+          "id": "A",
+          "text": "365 dias"
+        },
+        {
+          "id": "B",
+          "text": "366 dias"
+        },
+        {
+          "id": "C",
+          "text": "28 dias"
+        },
+        {
+          "id": "D",
+          "text": "31 dias"
+        },
+        {
+          "id": "E",
+          "text": "1 dia"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "O português é a língua oficial nesses três países:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Guiné-Bissau, África do Sul e Brasil"
+        },
+        {
+          "id": "B",
+          "text": "Guiné Equatorial, Cabo Verde e Angola"
+        },
+        {
+          "id": "C",
+          "text": "Venezuela, Angola e Portugal"
+        },
+        {
+          "id": "D",
+          "text": "Macau, Timor-Leste e Moçambique"
+        },
+        {
+          "id": "E",
+          "text": "Argentina, São Tomé e Príncipe e Guiné Equatorial"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual a unidade que mede a intensidade do som?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Decibel"
+        },
+        {
+          "id": "B",
+          "text": "Frequência"
+        },
+        {
+          "id": "C",
+          "text": "Hertz"
+        },
+        {
+          "id": "D",
+          "text": "Compasso"
+        },
+        {
+          "id": "E",
+          "text": "Ruído"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Em que país nasceu o Conde Drácula?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Polônia"
+        },
+        {
+          "id": "B",
+          "text": "Irlanda"
+        },
+        {
+          "id": "C",
+          "text": "Escócia"
+        },
+        {
+          "id": "D",
+          "text": "Transilvânia"
+        },
+        {
+          "id": "E",
+          "text": "Rússia"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Que tipo de tempestade é um haboob?",
+      "options": [
+        {
+          "id": "A",
+          "text": "tempestade de neve"
+        },
+        {
+          "id": "B",
+          "text": "tempestade de granizo"
+        },
+        {
+          "id": "C",
+          "text": "tempestade de areia"
+        },
+        {
+          "id": "D",
+          "text": "tempestade de raios"
+        },
+        {
+          "id": "E",
+          "text": "tempestade de relâmpagos"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-10/q10.jpg"
+    }
+  ]
+}

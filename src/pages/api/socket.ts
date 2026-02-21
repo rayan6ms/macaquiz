@@ -1,11 +1,72 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { Server as IOServer } from "socket.io";
 import type { Server as HTTPServer } from "http";
-import { GAMES } from "../../app/lib/games";
-import { computeAwardForCorrect, nextStreakAfterAnswer } from "../../app/lib/scoring";
-import type { OptionKey, Phase, PublicState, ServerPlayer } from "../../app/lib/types";
-import type { ClientToServerEvents, ServerToClientEvents } from "../../app/lib/events";
-import type { Socket } from "socket.io";
+import { randomUUID } from "crypto";
+import { Server as IOServer, type Socket } from "socket.io";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { createClient } from "redis";
+import type {
+  AuthAck,
+  ClientToServerEvents,
+  RoomAck,
+  RoomError,
+  ServerToClientEvents,
+  TeamId,
+} from "../../lib/realtime/events";
+import {
+  advanceGame,
+  assignPlayerTeam,
+  createRoom,
+  endGame,
+  getRoomState,
+  getRoomSnapshot,
+  getRevealResults,
+  getSession,
+  joinRoom,
+  kickPlayer,
+  leaveRoom,
+  normalizeRoomCode,
+  pauseGame,
+  quickResetGame,
+  reconnectSession,
+  reviewJoinRequest,
+  voteRematch,
+  resumeGame,
+  restartGame,
+  setPlayerConnection,
+  setSelectedQuiz,
+  startGame,
+  submitAnswer,
+  tickRooms,
+  updateNickname,
+  updateSettings,
+} from "../../lib/rooms/engine";
+import { loadQuizById, quizExists } from "../../lib/quizzes/load";
+import { roomStore } from "../../lib/rooms/store";
+import {
+  DEFAULT_HOST_APPROVAL_REQUIRED,
+  DEFAULT_LATE_JOIN_POLICY,
+  DEFAULT_MIN_PLAYERS_TO_START,
+  DEFAULT_QUESTION_DURATION_SEC,
+  DEFAULT_ROOM_PRIVACY,
+  DEFAULT_REVEAL_DURATION_SEC,
+  DEFAULT_SCORING_MODE,
+  DEFAULT_TEAM_COUNT,
+  DEFAULT_TEAM_MODE_ENABLED,
+} from "../../lib/rooms/config";
+import { opsLogger } from "../../lib/ops/logger";
+import {
+  recordBackpressureDrop,
+  recordReconnect,
+  recordSocketEventAttempt,
+  recordSocketEventError,
+  recordTickLag,
+} from "../../lib/ops/metrics";
+import {
+  evaluateRateLimits,
+  getTemporaryLock,
+  incrementCounter,
+  setTemporaryLock,
+} from "../../lib/security/distributedControls";
 
 export const config = {
   api: { bodyParser: false },
@@ -15,658 +76,1449 @@ type NextApiResponseWithSocket = NextApiResponse & {
   socket: NextApiResponse["socket"] & {
     server: HTTPServer & {
       io?: IOServer;
+      redisAdapterReady?: boolean;
     };
   };
 };
 
-type AnswerRecord = {
-  option: OptionKey;
-  answeredAt: number; // epoch ms
-  elapsedMs: number; // ✅ ms since question start, excluding paused time
+const DEBUG = process.env.DEBUG_SOCKET === "1";
+const RATE_LIMIT_MESSAGE = "Too many requests. Please wait.";
+const ROOM_JOIN_LOCK_MESSAGE = "Too many invalid room code attempts. Please wait.";
+const ROOM_TICK_INTERVAL_MS = Number.parseInt(process.env.ROOM_TICK_INTERVAL_MS ?? "250", 10);
+const ROOM_SCHEDULER_LEASE_MS = Number.parseInt(
+  process.env.ROOM_SCHEDULER_LEASE_MS ?? "2000",
+  10
+);
+const PHASE_BROADCAST_DEDUPE_SECONDS = Number.parseInt(
+  process.env.PHASE_BROADCAST_DEDUPE_SECONDS ?? "2",
+  10
+);
+const ROOM_JOIN_FAILURE_WINDOW_MS = Number.parseInt(
+  process.env.ROOM_JOIN_FAILURE_WINDOW_MS ?? "600000",
+  10
+);
+const ROOM_JOIN_LOCK_THRESHOLD = Number.parseInt(
+  process.env.ROOM_JOIN_LOCK_THRESHOLD ?? "5",
+  10
+);
+const ROOM_JOIN_LOCK_BASE_MS = Number.parseInt(
+  process.env.ROOM_JOIN_LOCK_BASE_MS ?? "5000",
+  10
+);
+const ROOM_JOIN_LOCK_MAX_MS = Number.parseInt(
+  process.env.ROOM_JOIN_LOCK_MAX_MS ?? "120000",
+  10
+);
+const ROOM_TICK_MIN_DELTA_MS = Math.max(
+  25,
+  Number.parseInt(process.env.ROOM_TICK_MIN_DELTA_MS ?? "75", 10)
+);
+const ROOM_TICK_COALESCE_MS = Math.max(
+  10,
+  Number.parseInt(process.env.ROOM_TICK_COALESCE_MS ?? "60", 10)
+);
+const ROOM_TICK_OVERLOAD_SOCKET_COUNT = Math.max(
+  1,
+  Number.parseInt(process.env.ROOM_TICK_OVERLOAD_SOCKET_COUNT ?? "80", 10)
+);
+const ROOM_TICK_OVERLOAD_MIN_INTERVAL_MS = Math.max(
+  ROOM_TICK_COALESCE_MS,
+  Number.parseInt(process.env.ROOM_TICK_OVERLOAD_MIN_INTERVAL_MS ?? "350", 10)
+);
+const schedulerId = `scheduler-${randomUUID()}`;
+
+type ManagedHttpServer = HTTPServer & {
+  io?: IOServer<ClientToServerEvents, ServerToClientEvents>;
+  redisAdapterReady?: boolean;
 };
 
-type ServerState = {
-  hostClientId?: string;
-  hostConnected: boolean;
-  gameId?: string;
-  phase: Phase;
-  currentQuestionIndex: number;
+type AckFn<T> = ((value: T) => void) | undefined;
 
-  // timing
-  questionDurationMs: number;
-  questionStartedAt?: number; // epoch ms
-  questionEndsAt?: number; // epoch ms
-  remainingMs: number;
-  paused: boolean;
-
-  // pause accounting (so answers aren’t penalized by pause duration)
-  pauseAccumMs: number; // ✅ total paused ms so far in this question
-  pausedAt?: number;
-
-  // reveal
-  correctOption?: OptionKey;
-
-  players: Record<string, ServerPlayer>;
-  answers: Record<string, AnswerRecord>;
-};
-
-const STATE: ServerState = {
-  phase: "lobby",
-  currentQuestionIndex: 0,
-  questionDurationMs: 20000,
-  remainingMs: 0,
-  paused: false,
-  pauseAccumMs: 0, // ✅
-  hostConnected: false,
-  players: {},
-  answers: {},
-};
-
-let TICKER: NodeJS.Timeout | null = null;
-let NEXT_QUESTION_TIMEOUT: NodeJS.Timeout | null = null;
-let IDLE_TIMEOUT: NodeJS.Timeout | null = null;
-
-const IDLE_TIMEOUT_MS = 10000;
-const NEXT_QUESTION_DELAY_MS = 14000;
-const LOCKIN_DELAY_MS = 4000;
-
-function getGame() {
-  return GAMES.find((g) => g.id === STATE.gameId);
-}
-
-function connectedPlayers() {
-  return Object.values(STATE.players).filter((p) => p.connected);
-}
-
-function readyPlayersCount() {
-  return connectedPlayers().filter((p) => p.ready).length;
-}
-
-function allConnectedPlayersReady() {
-  const needed = connectedPlayers().length;
-  return needed > 0 && readyPlayersCount() === needed;
-}
-
-function playersWhoMustAnswerCount() {
-  if (STATE.phase === "question" || STATE.phase === "lockin") {
-    return Object.keys(STATE.players).length;
-  }
-  return connectedPlayers().length;
-}
-
-function connectedPlayerIds() {
-  return Object.values(STATE.players)
-    .filter((p) => p.connected)
-    .map((p) => p.clientId);
-}
-
-function answersCount() {
-  return Object.keys(STATE.answers).length;
-}
-
-function clampIndex(idx: number, len: number) {
-  return Math.max(0, Math.min(len - 1, idx));
-}
-
-function clearTimers() {
-  if (NEXT_QUESTION_TIMEOUT) {
-    clearTimeout(NEXT_QUESTION_TIMEOUT);
-    NEXT_QUESTION_TIMEOUT = null;
+function debugLog(...args: unknown[]) {
+  if (DEBUG) {
+    opsLogger.debug("socket_debug", { args });
   }
 }
 
-function resetRoundData() {
-  STATE.answers = {};
-  STATE.correctOption = undefined;
-}
-
-function clearIdleTermination() {
-  if (IDLE_TIMEOUT) {
-    clearTimeout(IDLE_TIMEOUT);
-    IDLE_TIMEOUT = null;
-  }
-}
-
-function terminateMatch(io: IOServer) {
-  clearTimers();
-  clearIdleTermination();
-  STATE.phase = "lobby";
-  STATE.currentQuestionIndex = 0;
-  STATE.gameId = undefined;
-  STATE.remainingMs = 0;
-  STATE.paused = false;
-  STATE.pauseAccumMs = 0;
-  STATE.pausedAt = undefined;
-  STATE.questionStartedAt = undefined;
-  STATE.questionEndsAt = undefined;
-  STATE.hostClientId = undefined;
-  STATE.hostConnected = false;
-  STATE.players = {};
-  resetRoundData();
-  broadcast(io);
-}
-
-function scheduleIdleTermination(io: IOServer) {
-  if (IDLE_TIMEOUT) return;
-  IDLE_TIMEOUT = setTimeout(() => {
-    terminateMatch(io);
-  }, IDLE_TIMEOUT_MS);
-}
-
-function buildPublicState(): PublicState {
-  const game = getGame();
-  const question = game?.questions[STATE.currentQuestionIndex];
-
-  const playersSorted = Object.values(STATE.players)
-    .slice()
-    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-
-  const readyCount = readyPlayersCount();
-  const allReady = allConnectedPlayersReady();
-
+function socketContext(socket: Socket<ClientToServerEvents, ServerToClientEvents>) {
   return {
-    hostClientId: STATE.hostClientId,
-    hasHost: Boolean(STATE.hostClientId),
-    hostConnected: STATE.hostConnected,
-    game: game
-      ? { id: game.id, title: game.title, questionCount: game.questions.length }
-      : undefined,
-    phase: STATE.phase,
-    currentQuestionIndex: STATE.currentQuestionIndex,
-    questionDurationMs: STATE.questionDurationMs,
-    remainingMs: STATE.remainingMs,
-    paused: STATE.paused,
-
-    // ✅ lobby fields
-    readyCount,
-    allPlayersReady: allReady,
-
-    // ✅ don’t reveal question until game starts
-    question:
-      STATE.phase === "lobby" || !question
-        ? undefined
-        : {
-          id: question.id,
-          title: question.title,
-          options: question.options,
-          image: question.image,
-        },
-
-    correctOption:
-      STATE.phase === "reveal" || STATE.phase === "scoreboard"
-        ? STATE.correctOption
-        : undefined,
-
-    players: playersSorted.map((p) => ({
-      clientId: p.clientId,
-      name: p.name,
-      icon: p.icon,
-      points: p.points,
-      streak: p.streak,
-      correctCount: p.correctCount,
-      wrongCount: p.wrongCount,
-      ready: p.ready, // ✅
-      lastAnswer: STATE.answers[p.clientId]?.option,
-      hasAnswered: Boolean(STATE.answers[p.clientId]),
-      connected: p.connected,
-    })),
-
-    answersCount: answersCount(),
-    playersCount: playersWhoMustAnswerCount(),
+    socketId: socket.id,
+    correlationId: (socket.data.correlationId as string | undefined) ?? socket.id,
+    roomCode: socket.data.roomCode as string | undefined,
+    playerId: socket.data.playerId as string | undefined,
   };
 }
 
-function broadcast(io: IOServer) {
-  io.emit("state", buildPublicState());
+function emitError(socket: Socket<ClientToServerEvents, ServerToClientEvents>, error: RoomError) {
+  socket.emit("room:error", error);
 }
 
-function disconnectClient(io: IOServer, clientId: string) {
-  for (const s of io.sockets.sockets.values()) {
-    if (s.data.clientId === clientId) {
-      s.disconnect(true);
+function emitGameError(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  error: RoomError
+) {
+  socket.emit("game:error", error);
+}
+
+function emitAndAckRoomError(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  ack: AckFn<RoomAck>,
+  error: RoomError,
+  eventName: string
+) {
+  recordSocketEventError(eventName, error.code);
+  opsLogger.warn("socket_room_error", {
+    ...socketContext(socket),
+    eventName,
+    errorCode: error.code,
+    message: error.message,
+  });
+  emitError(socket, error);
+  ack?.({ ok: false, error });
+}
+
+function emitAndAckGameError(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  ack: AckFn<RoomAck>,
+  error: RoomError,
+  eventName: string
+) {
+  recordSocketEventError(eventName, error.code);
+  opsLogger.warn("socket_game_error", {
+    ...socketContext(socket),
+    eventName,
+    errorCode: error.code,
+    message: error.message,
+  });
+  emitGameError(socket, error);
+  ack?.({ ok: false, error });
+}
+
+function serverError(message: string): RoomError {
+  return { code: "SERVER_ERROR", message };
+}
+
+function abuseError(code: RoomError["code"], message: string, retryAfterMs: number): RoomError {
+  return {
+    code,
+    message,
+    retryAfterMs,
+    details: `retry_after_ms=${retryAfterMs}`,
+  };
+}
+
+function rateLimitedError(retryAfterMs: number): RoomError {
+  return abuseError("RATE_LIMITED", RATE_LIMIT_MESSAGE, retryAfterMs);
+}
+
+function temporaryLockError(retryAfterMs: number): RoomError {
+  return abuseError("TEMPORARY_LOCKED", ROOM_JOIN_LOCK_MESSAGE, retryAfterMs);
+}
+
+function firstHeaderValue(value: string | string[] | undefined) {
+  if (Array.isArray(value)) {
+    return value[0] ?? "";
+  }
+  return value ?? "";
+}
+
+function socketIp(socket: Socket<ClientToServerEvents, ServerToClientEvents>) {
+  const forwardedFor = firstHeaderValue(socket.handshake.headers["x-forwarded-for"]);
+  const xRealIp = firstHeaderValue(socket.handshake.headers["x-real-ip"]);
+  const fromHeader = forwardedFor.split(",")[0]?.trim() || xRealIp.trim();
+  return fromHeader || socket.handshake.address || "unknown";
+}
+
+type SocketRateRule = {
+  namespace: string;
+  key: string;
+  limit: number;
+  windowMs: number;
+};
+
+async function enforceSocketRateLimits(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  eventName: string,
+  rules: SocketRateRule[]
+) {
+  const decision = await evaluateRateLimits(rules);
+  if (decision.allowed) {
+    return null;
+  }
+
+  const retryAfterMs = Math.max(250, decision.retryAfterMs);
+  opsLogger.warn("socket_rate_limited", {
+    ...socketContext(socket),
+    eventName,
+    retryAfterMs,
+    dimensions: decision.results.filter((entry) => !entry.allowed).map((entry) => ({
+      namespace: entry.namespace,
+      key: entry.key,
+      limit: entry.limit,
+      count: entry.count,
+      retryAfterMs: entry.retryAfterMs,
+    })),
+  });
+  return rateLimitedError(retryAfterMs);
+}
+
+function phaseDurationMs(room: Awaited<ReturnType<typeof getRoomState>>) {
+  if (!room) return null;
+  const game = room.game;
+  switch (game.phase) {
+    case "countdown":
+      return game.countdownDurationSec * 1000;
+    case "question":
+      return game.questionDurationSec * 1000;
+    case "locked":
+      return game.lockDurationSec * 1000;
+    case "reveal":
+      return game.revealDurationSec * 1000;
+    case "leaderboard":
+      return game.leaderboardDurationSec * 1000;
+    default:
+      return null;
+  }
+}
+
+async function emitRoomSnapshotToSocket(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  playerId?: string
+) {
+  const snapshot = await getRoomSnapshot(roomCode, playerId);
+  if (!snapshot) return;
+  socket.emit("room:snapshot", snapshot);
+}
+
+async function bindPlayerSocketsToRoom(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  playerId: string
+) {
+  const snapshot = await getRoomSnapshot(roomCode, playerId);
+  const sockets = await io.fetchSockets();
+  for (const socket of sockets) {
+    const socketPlayerId = socket.data.playerId as string | undefined;
+    if (socketPlayerId !== playerId) continue;
+    const previousCode = socket.data.roomCode as string | undefined;
+    if (previousCode && previousCode !== roomCode) {
+      socket.leave(previousCode);
+    }
+    socket.join(roomCode);
+    socket.data.roomCode = roomCode;
+    socket.emit("room:joined", { code: roomCode });
+    if (snapshot) {
+      socket.emit("room:snapshot", snapshot);
     }
   }
 }
 
-function startQuestion(io: IOServer) {
-  clearTimers();
-  resetRoundData();
-
-  const game = getGame();
-  if (!game) return;
-
-  const idx = clampIndex(STATE.currentQuestionIndex, game.questions.length);
-  STATE.currentQuestionIndex = idx;
-
-  STATE.phase = "question";
-  STATE.paused = false;
-  STATE.pauseAccumMs = 0;
-  STATE.pausedAt = undefined;
-
-  const now = Date.now();
-  STATE.questionStartedAt = now;
-  STATE.questionEndsAt = undefined;
-  STATE.remainingMs = 0;
-
-  broadcast(io);
+async function emitRoomPlayers(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  state?: Awaited<ReturnType<typeof getRoomState>>
+) {
+  const roomState = state ?? (await getRoomState(roomCode));
+  if (!roomState) return;
+  const digest = roomState.players
+    .map((player) =>
+      [
+        player.id,
+        player.nickname,
+        player.role,
+        player.teamId ?? "_",
+        player.isHost ? "1" : "0",
+        player.connected ? "1" : "0",
+      ].join(":")
+    )
+    .join("|");
+  if (playersTracker.get(roomCode) === digest) {
+    return;
+  }
+  playersTracker.set(roomCode, digest);
+  io.to(roomCode).emit("room:players", { players: roomState.players });
 }
 
-function startLockinCountdown(io: IOServer) {
-  if (STATE.phase !== "question") return;
-
-  const now = Date.now();
-  STATE.phase = "lockin";
-  STATE.paused = false;
-  STATE.questionEndsAt = now + LOCKIN_DELAY_MS;
-  STATE.remainingMs = LOCKIN_DELAY_MS;
-
-  broadcast(io);
+function buildLeaderboard(room: Awaited<ReturnType<typeof getRoomState>>) {
+  if (!room) return [];
+  return room.players
+    .filter((player) => player.role === "player")
+    .map((player) => ({
+      playerId: player.id,
+      nickname: player.nickname,
+      score: room.game.scores[player.id] ?? 0,
+    }))
+    .sort((a, b) => b.score - a.score);
 }
 
-function advanceToNextQuestion(io: IOServer) {
-  clearTimers();
-  const game = getGame();
-  if (!game) return;
+async function emitLeaderboardUpdate(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  state?: Awaited<ReturnType<typeof getRoomState>>
+) {
+  const roomState = state ?? (await getRoomState(roomCode));
+  if (!roomState) return;
+  const leaderboard = buildLeaderboard(roomState);
+  const teamLeaderboard = roomState.game.teamStandings;
+  const topN = leaderboard.slice(0, 5);
+  const teamTopN = teamLeaderboard.slice(0, 4).map((entry) => ({
+    teamId: entry.teamId,
+    teamName: entry.teamName,
+    score: entry.score,
+  }));
+  const playerRankMap = new Map<string, { rank: number; score: number }>();
+  leaderboard.forEach((entry, index) => {
+    playerRankMap.set(entry.playerId, { rank: index + 1, score: entry.score });
+  });
+  const playerTeamMap = new Map<string, TeamId | null>();
+  roomState.players.forEach((player) => {
+    playerTeamMap.set(player.id, player.teamId ?? null);
+  });
+  const teamRankMap = new Map<TeamId, { rank: number; score: number; teamName: string }>();
+  teamLeaderboard.forEach((entry, index) => {
+    teamRankMap.set(entry.teamId, {
+      rank: index + 1,
+      score: entry.score,
+      teamName: entry.teamName,
+    });
+  });
+  const sockets = await io.in(roomCode).fetchSockets();
+  for (const socket of sockets) {
+    const playerId = socket.data.playerId as string | undefined;
+    if (!playerId) continue;
+    const playerRank = playerRankMap.get(playerId) ?? null;
+    const teamId = playerTeamMap.get(playerId) ?? null;
+    const teamRank = teamId ? teamRankMap.get(teamId) ?? null : null;
+    const yourTeam =
+      teamId && teamRank
+        ? {
+          teamId,
+          teamName: teamRank.teamName,
+          rank: teamRank.rank,
+          score: teamRank.score,
+        }
+        : null;
+    socket.emit("leaderboard:update", {
+      topN,
+      you: playerRank,
+      teamTopN,
+      yourTeam,
+    });
+  }
+}
 
-  const next = STATE.currentQuestionIndex + 1;
-  if (next >= game.questions.length) {
-    STATE.phase = "scoreboard";
-    STATE.questionEndsAt = undefined;
-    STATE.remainingMs = 0;
-    broadcast(io);
+async function emitAnswerResults(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string
+) {
+  const results = await getRevealResults(roomCode);
+  if (!results) return;
+  const sockets = await io.in(roomCode).fetchSockets();
+  for (const socket of sockets) {
+    const playerId = socket.data.playerId as string | undefined;
+    if (!playerId) continue;
+    const perPlayer = results.byPlayer[playerId];
+    socket.emit("answer:result", {
+      correctKey: results.correctKey,
+      yourChoice: perPlayer?.yourChoice ?? null,
+      pointsEarned: perPlayer?.pointsEarned ?? 0,
+      isCorrect: perPlayer?.isCorrect ?? false,
+    });
+  }
+}
+
+async function emitGameFinished(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  state?: Awaited<ReturnType<typeof getRoomState>>
+) {
+  const roomState = state ?? (await getRoomState(roomCode));
+  if (!roomState) return;
+  const leaderboard = buildLeaderboard(roomState);
+  io.to(roomCode).emit("game:finished", {
+    podium: leaderboard.slice(0, 3),
+    teamPodium: roomState.game.teamStandings.slice(0, 3).map((entry) => ({
+      teamId: entry.teamId,
+      teamName: entry.teamName,
+      score: entry.score,
+    })),
+    stats: { totalQuestions: roomState.game.questionCount, playersCount: roomState.players.length },
+  });
+}
+
+async function emitPhaseIfChanged(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  state?: Awaited<ReturnType<typeof getRoomState>>
+) {
+  const roomState = state ?? (await getRoomState(roomCode));
+  if (!roomState) return;
+  updateTickMetaFromState(roomCode, roomState, false);
+  const last = phaseTracker.get(roomCode);
+  if (last === roomState.game.phaseChangeId) return;
+  const canBroadcast = await roomStore.claimPhaseBroadcast(
+    roomCode,
+    roomState.game.phaseChangeId,
+    PHASE_BROADCAST_DEDUPE_SECONDS
+  );
+  if (!canBroadcast) {
+    phaseTracker.set(roomCode, roomState.game.phaseChangeId);
+    return;
+  }
+  phaseTracker.set(roomCode, roomState.game.phaseChangeId);
+  io.to(roomCode).emit("game:phase", {
+    phase: roomState.game.phase,
+    questionIndex: roomState.game.currentQuestionIndex,
+    endsAtMs: roomState.game.phaseEndsAt,
+    durationMs: phaseDurationMs(roomState),
+    paused: roomState.game.paused,
+  });
+  if (roomState.game.phase === "reveal") {
+    await emitAnswerResults(io, roomCode);
+  } else if (roomState.game.phase === "leaderboard") {
+    await emitLeaderboardUpdate(io, roomCode, roomState);
+  } else if (roomState.game.phase === "finished") {
+    await emitGameFinished(io, roomCode, roomState);
+  }
+}
+
+function ensureRoomEmissionState(roomCode: string) {
+  const current = roomEmissionQueue.get(roomCode);
+  if (current) return current;
+  const created = {
+    snapshot: false,
+    players: false,
+    phase: false,
+    flushing: false,
+  };
+  roomEmissionQueue.set(roomCode, created);
+  return created;
+}
+
+function queueRoomBroadcast(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  flags: { snapshot?: boolean; players?: boolean; phase?: boolean }
+) {
+  const queued = ensureRoomEmissionState(roomCode);
+  queued.snapshot = queued.snapshot || Boolean(flags.snapshot);
+  queued.players = queued.players || Boolean(flags.players);
+  queued.phase = queued.phase || Boolean(flags.phase);
+  if (!queued.flushing) {
+    void flushRoomBroadcast(io, roomCode);
+  }
+}
+
+async function flushRoomBroadcast(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string
+) {
+  const queued = ensureRoomEmissionState(roomCode);
+  if (queued.flushing) return;
+  queued.flushing = true;
+
+  try {
+    while (queued.snapshot || queued.players || queued.phase) {
+      const needSnapshot = queued.snapshot;
+      const needPlayers = queued.players;
+      const needPhase = queued.phase;
+      queued.snapshot = false;
+      queued.players = false;
+      queued.phase = false;
+
+      let snapshot: Awaited<ReturnType<typeof getRoomSnapshot>> | null = null;
+      let roomState: Awaited<ReturnType<typeof getRoomState>> | null = null;
+
+      if (needSnapshot) {
+        snapshot = await getRoomSnapshot(roomCode);
+        if (!snapshot) {
+          playersTracker.delete(roomCode);
+          phaseTracker.delete(roomCode);
+          tickBackpressureState.delete(roomCode);
+          roomTickMeta.delete(roomCode);
+          roomEmissionQueue.delete(roomCode);
+          return;
+        }
+        roomState = snapshot.room;
+        io.to(roomCode).emit("room:snapshot", snapshot);
+      }
+
+      if ((needPlayers || needPhase) && !roomState) {
+        roomState = await getRoomState(roomCode);
+        if (!roomState) {
+          playersTracker.delete(roomCode);
+          phaseTracker.delete(roomCode);
+          tickBackpressureState.delete(roomCode);
+          roomTickMeta.delete(roomCode);
+          roomEmissionQueue.delete(roomCode);
+          return;
+        }
+      }
+
+      if (roomState) {
+        updateTickMetaFromState(roomCode, roomState, false);
+      }
+
+      if (needPlayers && roomState) {
+        await emitRoomPlayers(io, roomCode, roomState);
+      }
+      if (needPhase && roomState) {
+        await emitPhaseIfChanged(io, roomCode, roomState);
+      }
+    }
+  } finally {
+    queued.flushing = false;
+    if (queued.snapshot || queued.players || queued.phase) {
+      void flushRoomBroadcast(io, roomCode);
+    }
+  }
+}
+
+function phaseSupportsTick(phase: string) {
+  return ["countdown", "question", "locked", "reveal", "leaderboard"].includes(phase);
+}
+
+function updateTickMetaFromState(
+  roomCode: string,
+  roomState: Awaited<ReturnType<typeof getRoomState>>,
+  allowClear = true
+) {
+  if (!roomState) {
+    if (allowClear) {
+      roomTickMeta.delete(roomCode);
+    }
+    return;
+  }
+  roomTickMeta.set(roomCode, {
+    phase: roomState.game.phase,
+    phaseEndsAt: roomState.game.phaseEndsAt,
+    paused: roomState.game.paused,
+    pauseRemainingMs: roomState.game.pauseRemainingMs,
+  });
+}
+
+function timeRemainingFromMeta(
+  meta: { phaseEndsAt: number | null; paused: boolean; pauseRemainingMs: number | null },
+  now: number
+) {
+  if (meta.paused && meta.pauseRemainingMs !== null) {
+    return Math.max(0, meta.pauseRemainingMs);
+  }
+  if (meta.phaseEndsAt) {
+    return Math.max(0, meta.phaseEndsAt - now);
+  }
+  return 0;
+}
+
+function ensureTickState(roomCode: string) {
+  const current = tickBackpressureState.get(roomCode);
+  if (current) return current;
+  const created = {
+    pending: null as { timeRemainingMs: number; socketCount: number } | null,
+    timer: null as NodeJS.Timeout | null,
+    lastEmittedAt: 0,
+    lastEmittedRemainingMs: null as number | null,
+  };
+  tickBackpressureState.set(roomCode, created);
+  return created;
+}
+
+function flushRoomTick(io: IOServer<ClientToServerEvents, ServerToClientEvents>, roomCode: string) {
+  const state = ensureTickState(roomCode);
+  state.timer = null;
+  const pending = state.pending;
+  state.pending = null;
+  if (!pending) return;
+
+  const now = Date.now();
+  if (
+    state.lastEmittedRemainingMs !== null &&
+    Math.abs(state.lastEmittedRemainingMs - pending.timeRemainingMs) < ROOM_TICK_MIN_DELTA_MS
+  ) {
+    recordBackpressureDrop("tick_coalesced");
+    return;
+  }
+  if (
+    pending.socketCount >= ROOM_TICK_OVERLOAD_SOCKET_COUNT &&
+    now - state.lastEmittedAt < ROOM_TICK_OVERLOAD_MIN_INTERVAL_MS
+  ) {
+    recordBackpressureDrop("tick_overload_room");
     return;
   }
 
-  STATE.currentQuestionIndex = next;
-  startQuestion(io);
+  state.lastEmittedAt = now;
+  state.lastEmittedRemainingMs = pending.timeRemainingMs;
+  io.to(roomCode).volatile.emit("game:tick", { timeRemainingMs: pending.timeRemainingMs });
 }
 
-function scheduleNextQuestion(io: IOServer) {
-  clearTimers();
-  const now = Date.now();
-  STATE.questionEndsAt = now + NEXT_QUESTION_DELAY_MS;
-  STATE.remainingMs = NEXT_QUESTION_DELAY_MS;
-  NEXT_QUESTION_TIMEOUT = setTimeout(() => {
-    NEXT_QUESTION_TIMEOUT = null;
-    advanceToNextQuestion(io);
-  }, NEXT_QUESTION_DELAY_MS);
+function queueRoomTick(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  timeRemainingMs: number,
+  socketCount: number
+) {
+  const state = ensureTickState(roomCode);
+  if (state.pending) {
+    recordBackpressureDrop("tick_stale");
+  }
+  state.pending = { timeRemainingMs, socketCount };
+
+  if (state.timer) return;
+  const elapsed = Date.now() - state.lastEmittedAt;
+  const delay = elapsed >= ROOM_TICK_COALESCE_MS ? 0 : ROOM_TICK_COALESCE_MS - elapsed;
+  state.timer = setTimeout(() => {
+    flushRoomTick(io, roomCode);
+  }, delay);
 }
 
+function handleLeave(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  code?: string
+) {
+  const roomCode = code ?? (socket.data.roomCode as string | undefined);
+  const playerId = socket.data.playerId as string | undefined;
+  if (!roomCode || !playerId) return;
 
-function reveal(io: IOServer) {
-  const game = getGame();
-  if (!game) return;
+  void leaveRoom(roomCode, playerId).then((room) => {
+    socket.leave(roomCode);
+    socket.data.roomCode = undefined;
 
-  const q = game.questions[STATE.currentQuestionIndex];
-  if (!q) return;
+    if (room) {
+      queueRoomBroadcast(io, room.code, { snapshot: true, players: true, phase: true });
+    }
+  }).catch((err) => {
+    opsLogger.error("socket_handle_leave_failed", {
+      ...socketContext(socket),
+      targetRoomCode: roomCode,
+      error: err,
+    });
+  });
+}
 
-  STATE.phase = "reveal";
-  STATE.correctOption = q.correct;
-  STATE.paused = false;
+let ticker: NodeJS.Timeout | null = null;
+const phaseTracker = new Map<string, number>();
+const playersTracker = new Map<string, string>();
+const roomEmissionQueue = new Map<
+  string,
+  {
+    snapshot: boolean;
+    players: boolean;
+    phase: boolean;
+    flushing: boolean;
+  }
+>();
+const tickBackpressureState = new Map<
+  string,
+  {
+    pending: { timeRemainingMs: number; socketCount: number } | null;
+    timer: NodeJS.Timeout | null;
+    lastEmittedAt: number;
+    lastEmittedRemainingMs: number | null;
+  }
+>();
+const roomTickMeta = new Map<
+  string,
+  {
+    phase: string;
+    phaseEndsAt: number | null;
+    paused: boolean;
+    pauseRemainingMs: number | null;
+  }
+>();
+let nextTickExpectedAt: number | null = null;
 
-  // award points
-  const start = STATE.questionStartedAt ?? Date.now();
-  const duration = STATE.questionDurationMs;
+function ensureTicker(io: IOServer<ClientToServerEvents, ServerToClientEvents>) {
+  if (process.env.DISABLE_SOCKET_TICKER === "1") return;
+  if (ticker) return;
+  nextTickExpectedAt = Date.now() + ROOM_TICK_INTERVAL_MS;
+  ticker = setInterval(() => {
+    const now = Date.now();
+    if (nextTickExpectedAt !== null) {
+      recordTickLag(now - nextTickExpectedAt, now);
+    }
+    nextTickExpectedAt = now + ROOM_TICK_INTERVAL_MS;
 
-  for (const pid of Object.keys(STATE.players)) {
-    const p = STATE.players[pid];
-    const ans = STATE.answers[pid];
+    void tickRooms(now, schedulerId, ROOM_SCHEDULER_LEASE_MS).then(async (changed) => {
+      if (changed.length > 0) {
+        for (const code of changed) {
+          queueRoomBroadcast(io, code, { snapshot: true, players: true, phase: true });
+        }
+      }
 
-    const wasCorrect = Boolean(ans && ans.option === q.correct);
-    const answerMs = ans ? Math.max(0, ans.elapsedMs) : duration;
+      const sockets = await io.fetchSockets();
+      const roomSocketCounts = new Map<string, number>();
+      for (const socket of sockets) {
+        const code = socket.data.roomCode as string | undefined;
+        if (!code) continue;
+        roomSocketCounts.set(code, (roomSocketCounts.get(code) ?? 0) + 1);
+      }
 
-    const nextStreak = nextStreakAfterAnswer(p.streak, wasCorrect);
+      for (const code of Array.from(tickBackpressureState.keys())) {
+        if (!roomSocketCounts.has(code)) {
+          tickBackpressureState.delete(code);
+          roomTickMeta.delete(code);
+        }
+      }
 
-    if (wasCorrect) {
-      // comeback bonus based on previous negative streak magnitude
-      const prevNeg = p.streak < 0 ? Math.abs(p.streak) : 0;
-      const award = computeAwardForCorrect({
-        answerMs,
-        durationMs: duration,
-        nextPositiveStreak: nextStreak > 0 ? nextStreak : 1,
-        previousNegativeStreak: prevNeg,
+      await Promise.all(
+        Array.from(roomSocketCounts.entries()).map(async ([code, socketCount]) => {
+          let meta = roomTickMeta.get(code);
+          if (!meta) {
+            const state = await getRoomState(code);
+            if (!state) {
+              tickBackpressureState.delete(code);
+              roomTickMeta.delete(code);
+              return;
+            }
+            updateTickMetaFromState(code, state, false);
+            meta = roomTickMeta.get(code);
+          }
+
+          if (!meta || !phaseSupportsTick(meta.phase)) {
+            tickBackpressureState.delete(code);
+            roomTickMeta.delete(code);
+            return;
+          }
+          queueRoomTick(io, code, timeRemainingFromMeta(meta, now), socketCount);
+        })
+      );
+    }).catch((err) => {
+      opsLogger.error("socket_ticker_failed", {
+        schedulerId,
+        error: err,
       });
-      p.points += award;
-      p.correctCount += 1;
-    } else {
-      p.wrongCount += 1;
+    });
+  }, ROOM_TICK_INTERVAL_MS);
+}
+
+function requireAuth(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>
+): { playerId: string; playerToken: string } | null {
+  const playerId = socket.data.playerId as string | undefined;
+  const playerToken = socket.data.playerToken as string | undefined;
+  if (!playerId || !playerToken) {
+    return null;
+  }
+  return { playerId, playerToken };
+}
+
+function requireRoom(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  codeRaw: string
+):
+  | { ok: true; code: string; playerId: string; playerToken: string }
+  | { ok: false; error: RoomError } {
+  const auth = requireAuth(socket);
+  if (!auth) {
+    return { ok: false, error: { code: "NOT_AUTHENTICATED", message: "Please reconnect." } };
+  }
+  const code = normalizeRoomCode(codeRaw);
+  const currentCode = socket.data.roomCode as string | undefined;
+  if (!currentCode || currentCode !== code) {
+    return { ok: false, error: { code: "SERVER_ERROR", message: "You are not in this room." } };
+  }
+  return { ok: true, code, ...auth };
+}
+
+function onTrackedEvent<E extends keyof ClientToServerEvents>(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  eventName: E,
+  handler: (...args: Parameters<ClientToServerEvents[E]>) => Promise<void> | void
+) {
+  const register = (
+    socket as unknown as { on: (event: string, listener: (...args: unknown[]) => void) => void }
+  ).on.bind(socket as unknown as {
+    on: (event: string, listener: (...args: unknown[]) => void) => void;
+  });
+
+  register(eventName, (...rawArgs: unknown[]) => {
+    const args = rawArgs as Parameters<ClientToServerEvents[E]>;
+    recordSocketEventAttempt(eventName);
+    void Promise.resolve(handler(...args)).catch((err) => {
+      recordSocketEventError(eventName, "SERVER_ERROR");
+      opsLogger.error("socket_handler_failed", {
+        ...socketContext(socket),
+        eventName,
+        error: err,
+      });
+
+      const ackCandidate = args[1];
+      if (typeof ackCandidate === "function") {
+        if (eventName === "auth:hello") {
+          (ackCandidate as (value: AuthAck) => void)({
+            playerId: null,
+            playerToken: "",
+            isHost: false,
+          });
+          return;
+        }
+        if (eventName === "room:leave") {
+          (ackCandidate as (value: { ok: true }) => void)({ ok: true });
+          return;
+        }
+        (ackCandidate as (value: RoomAck) => void)({
+          ok: false,
+          error: serverError("Unexpected server error."),
+        });
+      } else {
+        emitGameError(socket, serverError("Unexpected server error."));
+      }
+    });
+  });
+}
+
+async function setupRedisAdapter(
+  io: IOServer,
+  server: ManagedHttpServer
+) {
+  if (server.redisAdapterReady) return;
+
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) {
+    if (process.env.NODE_ENV !== "development") {
+      throw new Error("REDIS_URL is required when NODE_ENV is not development.");
     }
-
-    p.streak = nextStreak;
+    return;
   }
 
-  const hasNext = STATE.currentQuestionIndex < game.questions.length - 1;
-  if (hasNext) {
-    scheduleNextQuestion(io);
-  } else {
-    STATE.phase = "scoreboard";
-    STATE.questionEndsAt = undefined;
-    STATE.remainingMs = 0;
-    clearTimers();
-  }
+  try {
+    const pubClient = createClient({ url: redisUrl });
+    const subClient = pubClient.duplicate();
 
-  broadcast(io);
-}
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    io.adapter(createAdapter(pubClient, subClient));
 
-function maybeAutoReveal(io: IOServer) {
-  if (STATE.phase !== "question") return;
-  if (STATE.paused) return;
-
-  // all connected players answered
-  const needed = playersWhoMustAnswerCount();
-  if (needed > 0 && answersCount() >= needed) {
-    startLockinCountdown(io);
+    server.redisAdapterReady = true;
+    opsLogger.info("socket_redis_adapter_enabled", { schedulerId });
+  } catch (err) {
+    opsLogger.error("socket_redis_adapter_failed", { error: err });
   }
 }
 
-function tick(io: IOServer) {
-  if (STATE.phase !== "reveal" && STATE.phase !== "lockin") return;
+export default async function handler(req: NextApiRequest, res: NextApiResponseWithSocket) {
+  const server = res.socket?.server as ManagedHttpServer | undefined;
 
-  const now = Date.now();
-  const ends = STATE.questionEndsAt ?? now;
-  const remaining = Math.max(0, ends - now);
-  STATE.remainingMs = remaining;
-
-  // broadcast at low frequency for smooth-ish timer without spamming
-  // (still fine for 5 clients)
-  broadcast(io);
-
-  if (remaining <= 0) {
-    if (STATE.phase === "lockin") {
-      reveal(io);
-      return;
-    }
-    advanceToNextQuestion(io);
+  if (!server) {
+    res.status(500).json({ ok: false, error: "No HTTP server on response socket." });
+    return;
   }
-}
 
-export default function handler(req: NextApiRequest, res: NextApiResponseWithSocket) {
-  if (!res.socket.server.io) {
-    const io = new IOServer<ClientToServerEvents, ServerToClientEvents>(res.socket.server, {
+  if (!server.io) {
+    debugLog("Initializing socket.io server");
+
+    const io = new IOServer<ClientToServerEvents, ServerToClientEvents>(server, {
       path: "/api/socket",
       addTrailingSlash: false,
+      transports: ["websocket", "polling"],
     });
-    res.socket.server.io = io;
 
-    io.on(
-      "connection",
-      (socket: Socket<ClientToServerEvents, ServerToClientEvents>) => {
-        socket.on("request_state", () => {
-          socket.emit("state", buildPublicState());
-        });
+    server.io = io;
+    ensureTicker(io);
 
-        socket.on("set_role", (payload) => {
-          const { role, clientId, name, icon } = payload;
-          if (!clientId) return;
+    await setupRedisAdapter(io, server);
 
-          socket.data.clientId = clientId;
-          clearIdleTermination();
+    io.on("connection", (socket) => {
+      socket.data.correlationId = randomUUID();
+      opsLogger.info("socket_connected", {
+        ...socketContext(socket),
+        transport: socket.conn.transport.name,
+      });
+      debugLog("Client connected", socket.id);
 
-          if (role === "host") {
-            const canClaimHost =
-              !STATE.hostClientId ||
-              STATE.hostClientId === clientId ||
-              (STATE.phase === "lobby" && !STATE.hostConnected);
-
-            if (canClaimHost) {
-              STATE.hostClientId = clientId;
-              STATE.hostConnected = true;
-            } else {
-              socket.emit("toast", { type: "error", message: "Já existe um anfitrião." });
-            }
-          }
-
-          if (role === "player") {
-            const existing = STATE.players[clientId];
-            const safeName = name?.trim() ? name.trim() : "Jogador";
-            const safeIcon = icon?.trim() ? icon.trim() : "/icons/icon-1.svg";
-
-            STATE.players[clientId] = {
-              clientId,
-              name: existing?.name ?? safeName,
-              icon: existing?.icon ?? safeIcon,
-              points: existing?.points ?? 0,
-              streak: existing?.streak ?? 0,
-              correctCount: existing?.correctCount ?? 0,
-              wrongCount: existing?.wrongCount ?? 0,
-              connected: true,
-              ready: existing?.ready ?? false,
-            };
-          }
-
-          broadcast(io);
-        });
-
-        socket.on("choose_game", (payload) => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-
-          const { gameId } = payload;
-          const found = GAMES.find((g) => g.id === gameId);
-          if (!found) return;
-
-          clearTimers();
-          STATE.gameId = found.id;
-          STATE.phase = "lobby";
-          STATE.currentQuestionIndex = 0;
-          STATE.remainingMs = 0;
-          STATE.paused = false;
-          STATE.questionEndsAt = undefined;
-          resetRoundData();
-
-          for (const p of Object.values(STATE.players)) {
-            p.points = 0;
-            p.streak = 0;
-            p.correctCount = 0;
-            p.wrongCount = 0;
-          }
-
-          for (const p of Object.values(STATE.players)) {
-            p.points = 0;
-            p.streak = 0;
-            p.ready = false;
-            p.correctCount = 0;
-            p.wrongCount = 0;
-          }
-
-          broadcast(io);
-        });
-
-        socket.on("answer", (payload) => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId) return;
-          if (STATE.phase !== "question") return;
-          if (STATE.paused) return;
-
-          const p = STATE.players[clientId];
-          if (!p || !p.connected) return;
-
-          const { option } = payload;
-
-          if (STATE.answers[clientId]) return;
-
-          const now = Date.now();
-          const start = STATE.questionStartedAt ?? now;
-          const elapsedMs = Math.max(0, now - start - STATE.pauseAccumMs);
-
-          STATE.answers[clientId] = {
-            option,
-            answeredAt: now,
-            elapsedMs,
+      onTrackedEvent(socket, "auth:hello", async (payload, ack) => {
+        const token = payload?.playerToken?.trim();
+        if (!token) {
+          recordSocketEventError("auth:hello", "NOT_AUTHENTICATED");
+          const res: AuthAck = {
+            playerId: null,
+            playerToken: "",
+            isHost: false,
           };
+          socket.emit("auth:ack", res);
+          ack?.(res);
+          return;
+        }
 
-          broadcast(io);
-          maybeAutoReveal(io);
+        const session = await getSession(token);
+        socket.data.playerToken = token;
+        socket.data.playerId = session.playerId;
+
+        const reconnect = await reconnectSession(token, payload?.code);
+        recordReconnect(Boolean(reconnect.room));
+        opsLogger.info("socket_auth_hello", {
+          ...socketContext(socket),
+          restoredRoom: reconnect.room?.code ?? null,
         });
+        if (reconnect.room) {
+          socket.join(reconnect.room.code);
+          socket.data.roomCode = reconnect.room.code;
+          void emitRoomSnapshotToSocket(socket, reconnect.room.code, session.playerId);
+          queueRoomBroadcast(io, reconnect.room.code, { players: true, phase: true });
+        }
 
-        socket.on("unlock_answer", () => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId) return;
-          if (STATE.phase !== "question" && STATE.phase !== "lockin") return;
-          if (STATE.paused) return;
+        const res: AuthAck = {
+          playerId: session.playerId,
+          playerToken: token,
+          code: reconnect.room?.code,
+          isHost: reconnect.room?.hostId === session.playerId,
+        };
 
-          if (!STATE.answers[clientId]) return;
-
-          delete STATE.answers[clientId];
-
-          if (STATE.phase === "lockin") {
-            STATE.phase = "question";
-            STATE.questionEndsAt = undefined;
-            STATE.remainingMs = 0;
-          }
-          broadcast(io);
-        });
-
-        socket.on("navigate", (payload) => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-
-          const { dir } = payload;
-          const game = getGame();
-          if (!game) return;
-
-          const next = clampIndex(STATE.currentQuestionIndex + dir, game.questions.length);
-          if (next === STATE.currentQuestionIndex) return;
-
-          STATE.currentQuestionIndex = next;
-          startQuestion(io);
-        });
-
-        socket.on("force_reveal", () => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-          if (STATE.phase !== "question") return;
-          const needed = playersWhoMustAnswerCount();
-          if (needed === 0 || answersCount() < needed) return;
-          reveal(io);
-        });
-
-        socket.on("kick_player", (payload) => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-
-          const targetId = payload.clientId;
-          const target = STATE.players[targetId];
-          if (!target) return;
-
-          disconnectClient(io, targetId);
-          delete STATE.players[targetId];
-          delete STATE.answers[targetId];
-
-          broadcast(io);
-          maybeAutoReveal(io);
-        });
-
-        socket.on("disconnect", () => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (clientId) {
-            if (STATE.hostClientId === clientId) {
-              STATE.hostConnected = false;
-            }
-            if (STATE.players[clientId]) {
-              STATE.players[clientId].connected = false;
-            }
-            broadcast(io);
-          }
-
-          if (!STATE.hostConnected && connectedPlayers().length === 0) {
-            scheduleIdleTermination(io);
-          } else {
-            clearIdleTermination();
-          }
-        });
-
-        socket.on("set_ready", (payload) => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId) return;
-          const p = STATE.players[clientId];
-          if (!p) return;
-
-          p.ready = Boolean(payload.ready);
-          broadcast(io);
-        });
-
-        socket.on("start_game", () => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-          if (!STATE.gameId) return;
-          if (STATE.phase !== "lobby") return;
-
-          if (!allConnectedPlayersReady()) {
-            socket.emit("toast", { type: "info", message: "Aguardando todos os jogadores ficarem prontos." });
-            return;
-          }
-
-          startQuestion(io);
-        });
-
-        socket.on("toggle_pause", () => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-          if (STATE.phase !== "question") return;
-
-          const now = Date.now();
-
-          if (!STATE.paused) {
-            // pause
-            STATE.paused = true;
-            STATE.pausedAt = now;
-            broadcast(io);
-            return;
-          }
-
-          // resume
-          STATE.paused = false;
-
-          if (STATE.pausedAt) {
-            STATE.pauseAccumMs += now - STATE.pausedAt;
-            STATE.pausedAt = undefined;
-          }
-
-          broadcast(io);
-        });
-
-        socket.on("restart", () => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-
-          clearTimers();
-          STATE.phase = "lobby";
-          STATE.currentQuestionIndex = 0;
-          STATE.remainingMs = 0;
-          STATE.paused = false;
-          STATE.pauseAccumMs = 0;
-          STATE.pausedAt = undefined;
-          STATE.questionEndsAt = undefined;
-          resetRoundData();
-
-          for (const p of Object.values(STATE.players)) {
-            p.points = 0;
-            p.streak = 0;
-            p.ready = false;
-            p.correctCount = 0;
-            p.wrongCount = 0;
-          }
-
-          broadcast(io);
-        });
-
-        socket.on("force_reset", () => {
-          const clientId = socket.data.clientId as string | undefined;
-          if (!clientId || clientId !== STATE.hostClientId) return;
-
-          terminateMatch(io);
-          io.emit("force_reset");
-        });
-
-        // send state immediately
-        socket.emit("state", buildPublicState());
+        socket.emit("auth:ack", res);
+        ack?.(res);
       });
 
-    // ticker
-    if (!TICKER) {
-      TICKER = setInterval(() => tick(io), 500);
-    }
+      onTrackedEvent(socket, "room:ping", () => {
+        socket.emit("room:pong", {});
+      });
+
+      onTrackedEvent(socket, "room:create", async (payload, ack) => {
+        handleLeave(io, socket);
+
+        const auth = requireAuth(socket);
+        if (!auth) {
+          emitAndAckRoomError(
+            socket,
+            ack,
+            { code: "NOT_AUTHENTICATED", message: "Please reconnect." },
+            "room:create"
+          );
+          return;
+        }
+        const ip = socketIp(socket);
+        const rateError = await enforceSocketRateLimits(socket, "room:create", [
+          {
+            namespace: "socket:room:create:token",
+            key: auth.playerToken,
+            limit: 3,
+            windowMs: 1000,
+          },
+          {
+            namespace: "socket:room:create:ip",
+            key: ip,
+            limit: 10,
+            windowMs: 5000,
+          },
+        ]);
+        if (rateError) {
+          emitAndAckRoomError(socket, ack, rateError, "room:create");
+          return;
+        }
+
+        const result = await createRoom(auth.playerToken, payload?.nickname ?? "Host", {
+          asSpectator: Boolean(payload?.asSpectator),
+        });
+        if (!result.ok) {
+          emitAndAckRoomError(socket, ack, result.error, "room:create");
+          return;
+        }
+
+        socket.join(result.room.code);
+        socket.data.roomCode = result.room.code;
+        socket.emit("room:created", { code: result.room.code });
+        ack?.(result);
+        void emitRoomSnapshotToSocket(socket, result.room.code, auth.playerId);
+        queueRoomBroadcast(io, result.room.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "room:join", async (payload, ack) => {
+        const auth = requireAuth(socket);
+        if (!auth) {
+          emitAndAckRoomError(
+            socket,
+            ack,
+            { code: "NOT_AUTHENTICATED", message: "Please reconnect." },
+            "room:join"
+          );
+          return;
+        }
+        const code = normalizeRoomCode(payload?.code ?? "");
+        const ip = socketIp(socket);
+        const joinScope = `${ip}:${auth.playerToken}`;
+
+        const activeLock = await getTemporaryLock("socket:room:join:lockout", joinScope);
+        if (activeLock) {
+          const lockError = temporaryLockError(activeLock.retryAfterMs);
+          opsLogger.warn("abuse_room_join_blocked", {
+            ...socketContext(socket),
+            eventName: "room:join",
+            codeAttempt: code,
+            retryAfterMs: activeLock.retryAfterMs,
+            ip,
+          });
+          emitAndAckRoomError(socket, ack, lockError, "room:join");
+          return;
+        }
+
+        const rateError = await enforceSocketRateLimits(socket, "room:join", [
+          {
+            namespace: "socket:room:join:token",
+            key: auth.playerToken,
+            limit: 8,
+            windowMs: 5000,
+          },
+          {
+            namespace: "socket:room:join:ip",
+            key: ip,
+            limit: 30,
+            windowMs: 5000,
+          },
+          {
+            namespace: "socket:room:join:ip_code",
+            key: `${ip}:${code}`,
+            limit: 12,
+            windowMs: 5000,
+          },
+        ]);
+        if (rateError) {
+          emitAndAckRoomError(socket, ack, rateError, "room:join");
+          return;
+        }
+
+        const currentCode = socket.data.roomCode as string | undefined;
+        if (currentCode && currentCode !== code) {
+          handleLeave(io, socket, currentCode);
+        }
+
+        const result = await joinRoom(code, auth.playerToken, payload?.nickname ?? "", {
+          inviteCode: payload?.inviteCode,
+          asSpectator: Boolean(payload?.asSpectator),
+        });
+        if (!result.ok) {
+          if (result.error.code === "INVALID_CODE" || result.error.code === "ROOM_NOT_FOUND") {
+            const counter = await incrementCounter(
+              "socket:room:join:invalid",
+              joinScope,
+              ROOM_JOIN_FAILURE_WINDOW_MS
+            );
+
+            if (counter.count >= ROOM_JOIN_LOCK_THRESHOLD) {
+              const multiplier = counter.count - ROOM_JOIN_LOCK_THRESHOLD + 1;
+              const retryAfterMs = Math.min(
+                ROOM_JOIN_LOCK_MAX_MS,
+                ROOM_JOIN_LOCK_BASE_MS * multiplier
+              );
+              await setTemporaryLock(
+                "socket:room:join:lockout",
+                joinScope,
+                "invalid_room_code",
+                retryAfterMs
+              );
+              opsLogger.warn("abuse_room_join_lockout", {
+                ...socketContext(socket),
+                eventName: "room:join",
+                codeAttempt: code,
+                invalidAttempts: counter.count,
+                retryAfterMs,
+                ip,
+              });
+              emitAndAckRoomError(socket, ack, temporaryLockError(retryAfterMs), "room:join");
+              return;
+            }
+
+            if (counter.count >= Math.max(1, ROOM_JOIN_LOCK_THRESHOLD - 1)) {
+              opsLogger.warn("abuse_room_join_suspicious", {
+                ...socketContext(socket),
+                eventName: "room:join",
+                codeAttempt: code,
+                invalidAttempts: counter.count,
+                threshold: ROOM_JOIN_LOCK_THRESHOLD,
+                ip,
+              });
+            }
+          }
+          if (result.error.code === "JOIN_APPROVAL_PENDING") {
+            queueRoomBroadcast(io, code, { snapshot: true, players: true });
+          }
+          emitAndAckRoomError(socket, ack, result.error, "room:join");
+          return;
+        }
+
+        socket.join(result.room.code);
+        socket.data.roomCode = result.room.code;
+        socket.emit("room:joined", { code: result.room.code });
+        ack?.(result);
+        void emitRoomSnapshotToSocket(socket, result.room.code, auth.playerId);
+        queueRoomBroadcast(io, result.room.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "room:reviewJoinRequest", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckRoomError(socket, ack, authRoom.error, "room:reviewJoinRequest");
+          return;
+        }
+        const targetPlayerId = payload?.playerId ?? "";
+        const result = await reviewJoinRequest(
+          authRoom.code,
+          authRoom.playerId,
+          targetPlayerId,
+          Boolean(payload?.approve)
+        );
+        if (!result.ok) {
+          emitAndAckRoomError(socket, ack, result.error, "room:reviewJoinRequest");
+          return;
+        }
+        ack?.(result);
+        if (payload?.approve) {
+          await bindPlayerSocketsToRoom(io, authRoom.code, targetPlayerId);
+        }
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "room:leave", async (payload, ack) => {
+        const code = payload?.code;
+        const playerId = socket.data.playerId as string | undefined;
+
+        if (!code || !playerId) {
+          ack?.({ ok: true });
+          return;
+        }
+
+        const room = await leaveRoom(code, playerId);
+
+        socket.leave(code);
+        socket.data.roomCode = undefined;
+
+        if (room) {
+          queueRoomBroadcast(io, code, { snapshot: true, players: true, phase: true });
+        }
+
+        ack?.({ ok: true });
+      });
+
+      onTrackedEvent(socket, "player:updateNickname", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckRoomError(socket, ack, authRoom.error, "player:updateNickname");
+          return;
+        }
+        const result = await updateNickname(authRoom.code, authRoom.playerId, payload?.nickname ?? "");
+        if (!result.ok) {
+          emitAndAckRoomError(socket, ack, result.error, "player:updateNickname");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, result.room.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "quiz:select", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "quiz:select");
+          return;
+        }
+        const quizId = payload?.quizId?.trim();
+        if (!quizId) {
+          emitAndAckGameError(socket, ack, serverError("Invalid quiz."), "quiz:select");
+          return;
+        }
+        const exists = await quizExists(quizId);
+        if (!exists) {
+          emitAndAckGameError(socket, ack, serverError("Quiz not found."), "quiz:select");
+          return;
+        }
+        const result = await setSelectedQuiz(authRoom.code, authRoom.playerId, quizId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "quiz:select");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+        const quiz = await loadQuizById(quizId);
+        if (quiz) {
+          io.to(authRoom.code).emit("quiz:selected", {
+            quiz: { id: quiz.id, title: quiz.title, questionCount: quiz.questions.length },
+          });
+        }
+      });
+
+      onTrackedEvent(socket, "game:updateSettings", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:updateSettings");
+          return;
+        }
+        const state = await getRoomState(authRoom.code);
+        const result = await updateSettings(authRoom.code, authRoom.playerId, {
+          questionDurationSec:
+            payload?.questionDurationSec ?? state?.game.questionDurationSec ?? DEFAULT_QUESTION_DURATION_SEC,
+          revealDurationSec:
+            payload?.revealDurationSec ?? state?.game.revealDurationSec ?? DEFAULT_REVEAL_DURATION_SEC,
+          scoringMode: payload?.scoringMode ?? state?.game.scoringMode ?? DEFAULT_SCORING_MODE,
+          minPlayersToStart:
+            payload?.minPlayersToStart ?? state?.game.minPlayersToStart ?? DEFAULT_MIN_PLAYERS_TO_START,
+          lateJoinPolicy:
+            payload?.lateJoinPolicy ?? state?.game.lateJoinPolicy ?? DEFAULT_LATE_JOIN_POLICY,
+          roomPrivacy: payload?.roomPrivacy ?? state?.game.roomPrivacy ?? DEFAULT_ROOM_PRIVACY,
+          hostApprovalRequired:
+            payload?.hostApprovalRequired ??
+            state?.game.hostApprovalRequired ??
+            DEFAULT_HOST_APPROVAL_REQUIRED,
+          inviteCode: payload?.inviteCode ?? state?.game.inviteCode ?? undefined,
+          teamModeEnabled:
+            payload?.teamModeEnabled ?? state?.game.teamModeEnabled ?? DEFAULT_TEAM_MODE_ENABLED,
+          teamCount: payload?.teamCount ?? state?.game.teamCount ?? DEFAULT_TEAM_COUNT,
+        });
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:updateSettings");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "team:assign", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "team:assign");
+          return;
+        }
+        const result = await assignPlayerTeam(
+          authRoom.code,
+          authRoom.playerId,
+          payload?.playerId ?? "",
+          payload?.teamId ?? null
+        );
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "team:assign");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true });
+      });
+
+      onTrackedEvent(socket, "game:start", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:start");
+          return;
+        }
+        const ip = socketIp(socket);
+        const startRateError = await enforceSocketRateLimits(socket, "game:start", [
+          {
+            namespace: "socket:game:start:token_room",
+            key: `${authRoom.playerToken}:${authRoom.code}`,
+            limit: 4,
+            windowMs: 5000,
+          },
+          {
+            namespace: "socket:game:start:ip_room",
+            key: `${ip}:${authRoom.code}`,
+            limit: 12,
+            windowMs: 5000,
+          },
+        ]);
+        if (startRateError) {
+          emitAndAckGameError(socket, ack, startRateError, "game:start");
+          return;
+        }
+        const state = await getRoomState(authRoom.code);
+        if (!state) {
+          emitAndAckGameError(socket, ack, serverError("Room not found."), "game:start");
+          return;
+        }
+        const quizId = state?.game.selectedQuizId;
+        if (!quizId) {
+          emitAndAckGameError(socket, ack, serverError("Select a quiz first."), "game:start");
+          return;
+        }
+        const quiz = await loadQuizById(quizId);
+        if (!quiz) {
+          emitAndAckGameError(socket, ack, serverError("Invalid quiz."), "game:start");
+          return;
+        }
+        const result = await startGame(authRoom.code, authRoom.playerId, quiz);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:start");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "answer:submit", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "answer:submit");
+          return;
+        }
+        const ip = socketIp(socket);
+        const answerRateError = await enforceSocketRateLimits(socket, "answer:submit", [
+          {
+            namespace: "socket:answer:submit:token_room",
+            key: `${authRoom.playerToken}:${authRoom.code}`,
+            limit: 6,
+            windowMs: 1000,
+          },
+          {
+            namespace: "socket:answer:submit:ip_room",
+            key: `${ip}:${authRoom.code}`,
+            limit: 20,
+            windowMs: 1000,
+          },
+        ]);
+        if (answerRateError) {
+          emitAndAckGameError(socket, ack, answerRateError, "answer:submit");
+          return;
+        }
+        const result = await submitAnswer(
+          authRoom.code,
+          authRoom.playerId,
+          payload?.optionKey ?? ""
+        );
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "answer:submit");
+          return;
+        }
+        ack?.(result);
+        socket.emit("answer:accepted", {
+          questionIndex: result.room.game.currentQuestionIndex,
+        });
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "game:next", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:next");
+          return;
+        }
+        const result = await advanceGame(authRoom.code, authRoom.playerId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:next");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "game:pause", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:pause");
+          return;
+        }
+        const result = await pauseGame(authRoom.code, authRoom.playerId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:pause");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "game:resume", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:resume");
+          return;
+        }
+        const result = await resumeGame(authRoom.code, authRoom.playerId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:resume");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "game:restart", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:restart");
+          return;
+        }
+        const result = await restartGame(authRoom.code, authRoom.playerId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:restart");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "game:quickReset", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:quickReset");
+          return;
+        }
+        const result = await quickResetGame(authRoom.code, authRoom.playerId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:quickReset");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "game:rematchVote", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:rematchVote");
+          return;
+        }
+        const result = await voteRematch(authRoom.code, authRoom.playerId, Boolean(payload?.vote));
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:rematchVote");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "game:end", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "game:end");
+          return;
+        }
+        const result = await endGame(authRoom.code, authRoom.playerId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "game:end");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "room:kick", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckRoomError(socket, ack, authRoom.error, "room:kick");
+          return;
+        }
+        const result = await kickPlayer(authRoom.code, authRoom.playerId, payload?.playerId ?? "");
+        if (!result.ok) {
+          emitAndAckRoomError(socket, ack, result.error, "room:kick");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      socket.on("disconnect", () => {
+        recordSocketEventAttempt("disconnect");
+        debugLog("Client disconnected", socket.id);
+        opsLogger.info("socket_disconnected", socketContext(socket));
+        const roomCode = socket.data.roomCode as string | undefined;
+        const playerId = socket.data.playerId as string | undefined;
+        if (roomCode && playerId) {
+          void setPlayerConnection(roomCode, playerId, false).then((room) => {
+            if (room) {
+              queueRoomBroadcast(io, room.code, { snapshot: true, players: true, phase: true });
+            }
+          }).catch((err) => {
+            opsLogger.error("socket_disconnect_update_failed", {
+              ...socketContext(socket),
+              error: err,
+            });
+          });
+        }
+      });
+    });
   }
 
   res.status(200).json({ ok: true });

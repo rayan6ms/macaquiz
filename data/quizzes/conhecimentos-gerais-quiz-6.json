@@ -1,0 +1,427 @@
+{
+  "id": "conhecimentos-gerais-quiz-6",
+  "title": "Conhecimentos gerais (Toda Matéria) — Jogo 6",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Quanto tempo durou a erupção do vulcão nas ilhas Canárias em 2021 e alguns dos danos causados?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Cerca de três meses e destruiu residências e plantações"
+        },
+        {
+          "id": "B",
+          "text": "Cerca de três semanas e aproximadamente 50 tremores de terra"
+        },
+        {
+          "id": "C",
+          "text": "Cerca de seis meses e a morte de mais de 10 mil pessoas"
+        },
+        {
+          "id": "D",
+          "text": "Cerca de três meses e um tsunami que atingiu a costa brasileira"
+        },
+        {
+          "id": "E",
+          "text": "Cerca de 19 dias e destruição de metade dos municípios da Ilha"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Em outubro de 2017 um crime em Goiânia chocou o Brasil. O que aconteceu?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Chacina da Candelária"
+        },
+        {
+          "id": "B",
+          "text": "Um segurança ateou fogo em crianças de uma creche, provocando a morte de pelo menos 5"
+        },
+        {
+          "id": "C",
+          "text": "Um adolescente disparou contra colegas em uma sala de aula, dois dos quais morreram"
+        },
+        {
+          "id": "D",
+          "text": "Crime que ficou conhecido como Massacre de Realengo"
+        },
+        {
+          "id": "E",
+          "text": "Um índio foi queimado enquanto dormia em um ponto de ônibus"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Quais as consequências para o Brasil decorrentes da crise na Venezuela?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sobrecarregamento no sistema público de saúde em Roraima"
+        },
+        {
+          "id": "B",
+          "text": "Fortalecimento do Mercosul"
+        },
+        {
+          "id": "C",
+          "text": "Aumento de mão-de-obra"
+        },
+        {
+          "id": "D",
+          "text": "Crescimento de investimentos estrangeiros"
+        },
+        {
+          "id": "E",
+          "text": "Melhoria nos serviços sociais a fim de atender os imigrantes venezuelanos"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Em 2018 foi o centenário da morte de que importante poeta brasileiro?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Monteiro Lobato"
+        },
+        {
+          "id": "B",
+          "text": "Machado de Assis"
+        },
+        {
+          "id": "C",
+          "text": "Aluísio de Azevedo"
+        },
+        {
+          "id": "D",
+          "text": "Olavo Bilac"
+        },
+        {
+          "id": "E",
+          "text": "Carlos Heitor Cony"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Quem é o autor do famoso discurso \"Eu tenho um sonho\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Nelson Mandela"
+        },
+        {
+          "id": "B",
+          "text": "Martin Luther King"
+        },
+        {
+          "id": "C",
+          "text": "Zumbi dos Palmares"
+        },
+        {
+          "id": "D",
+          "text": "Barack Obama"
+        },
+        {
+          "id": "E",
+          "text": "Carlota Joaquina"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Que acontecimento importante para a história da humanidade teve lugar em 20 de julho de 1969?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Chegada do homem à Lua"
+        },
+        {
+          "id": "B",
+          "text": "Fim do Apartheid"
+        },
+        {
+          "id": "C",
+          "text": "Lançamento das bombas atômicas em Hiroshima e Nagasaki"
+        },
+        {
+          "id": "D",
+          "text": "Lançamento do álbum dos Beatles Abbey Road"
+        },
+        {
+          "id": "E",
+          "text": "Envio do primeiro e-mail da história"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Quais as maiores pandemias da história?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Gripe espanhola e câncer"
+        },
+        {
+          "id": "B",
+          "text": "Varíola e hipertensão"
+        },
+        {
+          "id": "C",
+          "text": "Peste negra e covid-19"
+        },
+        {
+          "id": "D",
+          "text": "Cólera e colesterol"
+        },
+        {
+          "id": "E",
+          "text": "Asma e Gripe espanhola"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual das alternativas apresenta os motivos de cancelamento das Olimpíadas de 1916, 1940 e 1944?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Atrasos nas obras dos estádios"
+        },
+        {
+          "id": "B",
+          "text": "Roubo da tocha olímpica"
+        },
+        {
+          "id": "C",
+          "text": "Primeira Guerra Mundial e coronavírus"
+        },
+        {
+          "id": "D",
+          "text": "Primeira e Segunda guerras mundiais"
+        },
+        {
+          "id": "E",
+          "text": "Falta de financiamento"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Quem é Abraham Weintraub?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ministro da Educação do Brasil entre 2019 e 2020"
+        },
+        {
+          "id": "B",
+          "text": "Compositor de origem judaica"
+        },
+        {
+          "id": "C",
+          "text": "Ex-agente secreto israelense"
+        },
+        {
+          "id": "D",
+          "text": "Sociólogo e ativista brasileiro"
+        },
+        {
+          "id": "E",
+          "text": "Rabino israelense"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Quais são, respectivamente, os países onde o primeiro caso de covid-19 foi detectado e a primeira pessoa foi vacinada contra o vírus?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Estados Unidos e Brasil"
+        },
+        {
+          "id": "B",
+          "text": "China e Inglaterra"
+        },
+        {
+          "id": "C",
+          "text": "Índia e Inglaterra"
+        },
+        {
+          "id": "D",
+          "text": "China e Estados Unidos"
+        },
+        {
+          "id": "E",
+          "text": "China e Japão"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q10.jpg"
+    },
+    {
+      "id": "q11",
+      "prompt": "É um dos maiores nomes da literatura brasileira. Ucraniana, em 2020 faria 100 anos. De quem estamos falando?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Lygia Fagundes Telles"
+        },
+        {
+          "id": "B",
+          "text": "Clarice Lispector"
+        },
+        {
+          "id": "C",
+          "text": "Cecília Meireles"
+        },
+        {
+          "id": "D",
+          "text": "Rachel de Queiroz"
+        },
+        {
+          "id": "E",
+          "text": "Svetlana Aleksiévitch"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q11.jpg"
+    },
+    {
+      "id": "q12",
+      "prompt": "Que acontecimento histórico comemorou 30 anos em 9 de novembro de 2019?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Queda da Bastilha"
+        },
+        {
+          "id": "B",
+          "text": "Grande depressão"
+        },
+        {
+          "id": "C",
+          "text": "Transferência da soberania de Macau à China"
+        },
+        {
+          "id": "D",
+          "text": "Queda do muro de Berlim"
+        },
+        {
+          "id": "E",
+          "text": "Revolução cubana"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q12.jpg"
+    },
+    {
+      "id": "q13",
+      "prompt": "Quem é a primeira santa nascida no Brasil, canonizada em 2019?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Santa Dulce dos Pobres"
+        },
+        {
+          "id": "B",
+          "text": "Nossa Senhora Aparecida"
+        },
+        {
+          "id": "C",
+          "text": "Madre Teresa de Calcutá"
+        },
+        {
+          "id": "D",
+          "text": "Rainha Santa Isabel"
+        },
+        {
+          "id": "E",
+          "text": "Nossa Senhora de Guadalupe"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q13.jpg"
+    },
+    {
+      "id": "q14",
+      "prompt": "Em qual das alternativas os dois filmes tem como tema a Segunda Guerra Mundial?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sonho de uma Noite de Verão, de Michael Hoffman (1999) e Macbeth: Ambição e Guerra, de Justin Kurzel (2015)"
+        },
+        {
+          "id": "B",
+          "text": "A Batalha de Passchendaele, de Paul Gross (2008) e Cavalo de Guerra, de Steven Spielberg (2011)"
+        },
+        {
+          "id": "C",
+          "text": "O Império do Sol, de Steven Spielberg (1987) e A vida é bela, de Roberto Benini (1997)"
+        },
+        {
+          "id": "D",
+          "text": "Anti-herói, de Dito Montiel (2003) e Meia-noite em Paris, Woody Allen (2011)"
+        },
+        {
+          "id": "E",
+          "text": "Estrelas além do tempo, de Theodore Melfi (2016) e Pantera negra, de Ryan Coogler (2018)"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q14.jpg"
+    },
+    {
+      "id": "q15",
+      "prompt": "Indique o nome da canção de onde foi tirada a estrofe abaixo.",
+      "options": [
+        {
+          "id": "A",
+          "text": "Construção, de Chico Buarque"
+        },
+        {
+          "id": "B",
+          "text": "Paratodos, de Chico Buarque"
+        },
+        {
+          "id": "C",
+          "text": "Tropicália, de Caetano Veloso"
+        },
+        {
+          "id": "D",
+          "text": "Asa Branca, de Luiz Gonzaga e Humberto Teixeira"
+        },
+        {
+          "id": "E",
+          "text": "Aquarela do Brasil, de Ary Barroso"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-6/q15.jpg"
+    }
+  ]
+}

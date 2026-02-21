@@ -1,0 +1,323 @@
+{
+  "id": "universo-quiz-5",
+  "title": "Racha Cuca - universo — Jogo 5",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Quais são os planetas externos do nosso Sistema Solar?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Urano, Netuno, Plutão e Éris"
+        },
+        {
+          "id": "B",
+          "text": "Júpiter e Saturno"
+        },
+        {
+          "id": "C",
+          "text": "Júpiter, Saturno, Urano e Netuno"
+        },
+        {
+          "id": "D",
+          "text": "Terra, Marte e Júpiter"
+        },
+        {
+          "id": "E",
+          "text": "Ceres, Éris e Tétis"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q2",
+      "prompt": "Quais planetas possuem anéis?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Apenas Saturno"
+        },
+        {
+          "id": "B",
+          "text": "Saturno e Júpiter"
+        },
+        {
+          "id": "C",
+          "text": "Urano e Netuno"
+        },
+        {
+          "id": "D",
+          "text": "Júpiter, Saturno, Urano e Netuno"
+        },
+        {
+          "id": "E",
+          "text": "Saturno, Urano e Netuno"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q3",
+      "prompt": "Quais são os planetas internos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Vênus, Terra e Marte"
+        },
+        {
+          "id": "B",
+          "text": "Ceres e Mercúrio"
+        },
+        {
+          "id": "C",
+          "text": "Mercúrio, Vênus, Terra e Marte"
+        },
+        {
+          "id": "D",
+          "text": "Júpiter, Marte e Terra"
+        },
+        {
+          "id": "E",
+          "text": "Mercúrio, Vênus e Terra"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual é o maior asteroide do Sistema Solar (também classificado como planeta anão)?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ceres"
+        },
+        {
+          "id": "B",
+          "text": "Vesta"
+        },
+        {
+          "id": "C",
+          "text": "Palas"
+        },
+        {
+          "id": "D",
+          "text": "Hígia"
+        },
+        {
+          "id": "E",
+          "text": "Plutão"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q5",
+      "prompt": "Em termos de hidrografia e relevo, qual é o planeta mais parecido com a Terra?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A Lua"
+        },
+        {
+          "id": "B",
+          "text": "Marte"
+        },
+        {
+          "id": "C",
+          "text": "Vênus"
+        },
+        {
+          "id": "D",
+          "text": "Mercúrio"
+        },
+        {
+          "id": "E",
+          "text": "Plutão"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q6",
+      "prompt": "Em termos de estrutura e tamanho, qual planeta (ou satélite natural) é mais parecido com a Terra?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A Lua"
+        },
+        {
+          "id": "B",
+          "text": "Europa"
+        },
+        {
+          "id": "C",
+          "text": "Vênus"
+        },
+        {
+          "id": "D",
+          "text": "Mercúrio"
+        },
+        {
+          "id": "E",
+          "text": "Tritão"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q7",
+      "prompt": "Qual planeta (ou planeta anão) é mais parecido com a nossa Lua?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Mercúrio"
+        },
+        {
+          "id": "B",
+          "text": "Vênus"
+        },
+        {
+          "id": "C",
+          "text": "Marte"
+        },
+        {
+          "id": "D",
+          "text": "Ceres"
+        },
+        {
+          "id": "E",
+          "text": "Plutão"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q8",
+      "prompt": "Os planetas externos possuem muito hidrogênio.",
+      "options": [
+        {
+          "id": "A",
+          "text": "Verdadeiro"
+        },
+        {
+          "id": "B",
+          "text": "Falso"
+        },
+        {
+          "id": "C",
+          "text": "Somente Saturno possui muito hidrogênio"
+        },
+        {
+          "id": "D",
+          "text": "Somente Urano e Netuno possuem muito hidrogênio"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q9",
+      "prompt": "O que separa os planetas internos dos externos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "O Sol"
+        },
+        {
+          "id": "B",
+          "text": "O cinturão de asteroides (entre Marte e Júpiter)"
+        },
+        {
+          "id": "C",
+          "text": "Uma fina camada de gás"
+        },
+        {
+          "id": "D",
+          "text": "O cinturão de Kuiper"
+        },
+        {
+          "id": "E",
+          "text": "A camada de ozônio"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q10",
+      "prompt": "Assinale a alternativa INCORRETA:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Júpiter tem mais massa do que todos os outros planetas juntos."
+        },
+        {
+          "id": "B",
+          "text": "A Terra é o único planeta do Sistema Solar com água líquida estável na superfície."
+        },
+        {
+          "id": "C",
+          "text": "Marte tem duas luas: Fobos e Deimos."
+        },
+        {
+          "id": "D",
+          "text": "Mercúrio é o planeta mais quente do Sistema Solar."
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q11",
+      "prompt": "Qual planeta tem mais dióxido de carbono (CO₂) na atmosfera?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Terra"
+        },
+        {
+          "id": "B",
+          "text": "Júpiter"
+        },
+        {
+          "id": "C",
+          "text": "Marte"
+        },
+        {
+          "id": "D",
+          "text": "Vênus"
+        },
+        {
+          "id": "E",
+          "text": "Mercúrio"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q12",
+      "prompt": "Além do hidrogênio e do hélio, Netuno tem o gás CH₄, que contribui para sua coloração azul. O gás CH₄ é chamado de:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Amônia"
+        },
+        {
+          "id": "B",
+          "text": "Metano"
+        },
+        {
+          "id": "C",
+          "text": "Etano"
+        },
+        {
+          "id": "D",
+          "text": "Dióxido de carbono"
+        },
+        {
+          "id": "E",
+          "text": "Ozônio"
+        }
+      ],
+      "correctOptionId": "B"
+    }
+  ]
+}

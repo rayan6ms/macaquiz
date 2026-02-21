@@ -1,0 +1,511 @@
+{
+  "id": "filmes-quiz-1",
+  "title": "Extra Medium Stuff - Filmes — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Qual é o nome desse filme?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Um Sonho de Liberdade"
+        },
+        {
+          "id": "B",
+          "text": "À Espera de um Milagre"
+        },
+        {
+          "id": "C",
+          "text": "Fuga de Alcatraz"
+        },
+        {
+          "id": "D",
+          "text": "Papillon"
+        },
+        {
+          "id": "E",
+          "text": "Con Air: A Rota da Fuga"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/filmes-quiz-1/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Que filme envolve um roubo com a habilidade de entrar em sonhos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A Origem"
+        },
+        {
+          "id": "B",
+          "text": "Matrix"
+        },
+        {
+          "id": "C",
+          "text": "Interestelar"
+        },
+        {
+          "id": "D",
+          "text": "Amnésia"
+        },
+        {
+          "id": "E",
+          "text": "O Prestígio"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/filmes-quiz-1/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "No filme \"Jogos Vorazes\", Katniss Everdeen representa qual distrito?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Distrito 1"
+        },
+        {
+          "id": "B",
+          "text": "Distrito 2"
+        },
+        {
+          "id": "C",
+          "text": "Distrito 4"
+        },
+        {
+          "id": "D",
+          "text": "Distrito 12"
+        },
+        {
+          "id": "E",
+          "text": "Distrito 11"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/filmes-quiz-1/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual é o nome desse filme?",
+      "options": [
+        {
+          "id": "A",
+          "text": "O Resgate do Soldado Ryan"
+        },
+        {
+          "id": "B",
+          "text": "Náufrago"
+        },
+        {
+          "id": "C",
+          "text": "Forrest Gump"
+        },
+        {
+          "id": "D",
+          "text": "À Espera de um Milagre"
+        },
+        {
+          "id": "E",
+          "text": "Filadélfia"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/filmes-quiz-1/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual foi o filme com maior bilheteria mundial dos anos 90?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Jurassic Park"
+        },
+        {
+          "id": "B",
+          "text": "Titanic"
+        },
+        {
+          "id": "C",
+          "text": "O Rei Leão"
+        },
+        {
+          "id": "D",
+          "text": "Independence Day"
+        },
+        {
+          "id": "E",
+          "text": "Star Wars: Episódio I – A Ameaça Fantasma"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/filmes-quiz-1/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Qual é o nome desse filme?",
+      "options": [
+        {
+          "id": "A",
+          "text": "O Jogo da Imitação"
+        },
+        {
+          "id": "B",
+          "text": "A Teoria de Tudo"
+        },
+        {
+          "id": "C",
+          "text": "Apollo 13"
+        },
+        {
+          "id": "D",
+          "text": "Dunkirk"
+        },
+        {
+          "id": "E",
+          "text": "Oppenheimer"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/filmes-quiz-1/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Em \"Clube da Luta\", o que Tyler Durden vende?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Cigarros"
+        },
+        {
+          "id": "B",
+          "text": "Carros"
+        },
+        {
+          "id": "C",
+          "text": "Sabão"
+        },
+        {
+          "id": "D",
+          "text": "Sapatos"
+        },
+        {
+          "id": "E",
+          "text": "Relógios"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/filmes-quiz-1/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual é o nome desse filme?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Matrix"
+        },
+        {
+          "id": "B",
+          "text": "Velozes e Furiosos"
+        },
+        {
+          "id": "C",
+          "text": "De Volta para o Futuro"
+        },
+        {
+          "id": "D",
+          "text": "Os Caça-Fantasmas"
+        },
+        {
+          "id": "E",
+          "text": "Curtindo a Vida Adoidado"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/filmes-quiz-1/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual é a frase famosa do filme \"Sociedade dos Poetas Mortos\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Memento mori"
+        },
+        {
+          "id": "B",
+          "text": "Ad astra per aspera"
+        },
+        {
+          "id": "C",
+          "text": "Ars gratia artis"
+        },
+        {
+          "id": "D",
+          "text": "Carpe diem"
+        },
+        {
+          "id": "E",
+          "text": "Si vis pacem, para bellum"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/filmes-quiz-1/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Qual é o nome desse personagem?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Stanley Ipkiss"
+        },
+        {
+          "id": "B",
+          "text": "Truman Burbank"
+        },
+        {
+          "id": "C",
+          "text": "Lloyd Christmas"
+        },
+        {
+          "id": "D",
+          "text": "Bruce Nolan"
+        },
+        {
+          "id": "E",
+          "text": "Ace Ventura"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/filmes-quiz-1/q10.jpg"
+    },
+    {
+      "id": "q11",
+      "prompt": "Qual filme ajudou a popularizar o 3D moderno no cinema comercial?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Avatar"
+        },
+        {
+          "id": "B",
+          "text": "Alice no País das Maravilhas"
+        },
+        {
+          "id": "C",
+          "text": "Gravidade"
+        },
+        {
+          "id": "D",
+          "text": "As Aventuras de Pi"
+        },
+        {
+          "id": "E",
+          "text": "Up: Altas Aventuras"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/filmes-quiz-1/q11.jpg"
+    },
+    {
+      "id": "q12",
+      "prompt": "Qual é o primeiro nome desse personagem?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Decimus"
+        },
+        {
+          "id": "B",
+          "text": "Meridius"
+        },
+        {
+          "id": "C",
+          "text": "Maximus"
+        },
+        {
+          "id": "D",
+          "text": "Commodus"
+        },
+        {
+          "id": "E",
+          "text": "Marcus"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/filmes-quiz-1/q12.jpg"
+    },
+    {
+      "id": "q13",
+      "prompt": "Quem é esse personagem do filme \"O Senhor dos Anéis\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Legolas"
+        },
+        {
+          "id": "B",
+          "text": "Samwise"
+        },
+        {
+          "id": "C",
+          "text": "Frodo"
+        },
+        {
+          "id": "D",
+          "text": "Aragorn"
+        },
+        {
+          "id": "E",
+          "text": "Bilbo"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/filmes-quiz-1/q13.jpg"
+    },
+    {
+      "id": "q14",
+      "prompt": "Qual destes filmes ganhou 11 Oscars?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Senhor dos Anéis"
+        },
+        {
+          "id": "B",
+          "text": "O Último Imperador"
+        },
+        {
+          "id": "C",
+          "text": "O Paciente Inglês"
+        },
+        {
+          "id": "D",
+          "text": "Amor, Sublime Amor"
+        },
+        {
+          "id": "E",
+          "text": "La La Land"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/filmes-quiz-1/q14.jpg"
+    },
+    {
+      "id": "q15",
+      "prompt": "Qual é o nome desse filme?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Robôs"
+        },
+        {
+          "id": "B",
+          "text": "Operação Big Hero"
+        },
+        {
+          "id": "C",
+          "text": "Toy Story"
+        },
+        {
+          "id": "D",
+          "text": "Monstros S.A."
+        },
+        {
+          "id": "E",
+          "text": "Wall-E"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/filmes-quiz-1/q15.jpg"
+    },
+    {
+      "id": "q16",
+      "prompt": "Qual filme popularizou o personagem \"Hannibal Lecter\" no cinema?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Seven"
+        },
+        {
+          "id": "B",
+          "text": "O Silêncio dos Inocentes"
+        },
+        {
+          "id": "C",
+          "text": "Psicose"
+        },
+        {
+          "id": "D",
+          "text": "Clube da Luta"
+        },
+        {
+          "id": "E",
+          "text": "O Iluminado"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/filmes-quiz-1/q16.jpg"
+    },
+    {
+      "id": "q17",
+      "prompt": "Por qual destes filmes Leonardo DiCaprio ganhou seu primeiro Oscar de Melhor Ator?",
+      "options": [
+        {
+          "id": "A",
+          "text": "O Lobo de Wall Street"
+        },
+        {
+          "id": "B",
+          "text": "Titanic"
+        },
+        {
+          "id": "C",
+          "text": "O Regresso"
+        },
+        {
+          "id": "D",
+          "text": "Ilha do Medo"
+        },
+        {
+          "id": "E",
+          "text": "A Origem"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/filmes-quiz-1/q17.jpg"
+    },
+    {
+      "id": "q18",
+      "prompt": "Qual o filme mais famoso que Wagner Moura atuou?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Tropa de Elite"
+        },
+        {
+          "id": "B",
+          "text": "Narcos"
+        },
+        {
+          "id": "C",
+          "text": "O Agente Secreto"
+        },
+        {
+          "id": "D",
+          "text": "Carandiru"
+        },
+        {
+          "id": "E",
+          "text": "Guerra Civil"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/filmes-quiz-1/q18.jpg"
+    }
+  ]
+}

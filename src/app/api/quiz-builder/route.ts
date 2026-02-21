@@ -1,7 +1,31 @@
-import { NextResponse } from "next/server";
-import path from "path";
+import { randomUUID } from "crypto";
 import fs from "fs/promises";
-import { isSlug } from "../../lib/slug";
+import path from "path";
+import { NextResponse } from "next/server";
+import { isSlug, slugify } from "../../lib/slug";
+import { opsLogger } from "../../../lib/ops/logger";
+import {
+  authorizeAdminRequest,
+  type AdminCapability,
+  type AdminIdentity,
+  type AdminRole,
+} from "../../../lib/ops/adminAuth";
+import { evaluateRateLimits } from "../../../lib/security/distributedControls";
+import { invalidateQuizCache } from "../../../lib/quizzes/cache";
+import {
+  addQuizReviewComment,
+  captureQuizVersion,
+  flagQuiz,
+  getQuizGovernanceRecord,
+  getQuizLifecycleDetails,
+  listQuizLifecycleSummaries,
+  resolveQuizFlag,
+  rollbackQuizVersion,
+  transitionQuizLifecycle,
+  type QuizLifecycleState,
+} from "../../../lib/quizzes/governance";
+import type { QuizOption, QuizQuestion, QuizV2 } from "../../../lib/quizzes/types";
+import { validateQuiz } from "../../../lib/quizzes/validate";
 
 export const runtime = "nodejs";
 
@@ -13,12 +37,58 @@ type TopicSummary = {
     title: string;
     questionCount: number;
     missingImages: number;
+    state: QuizLifecycleState;
+    currentVersionId: string | null;
+    publishedVersionId: string | null;
+    openFlags: number;
+    commentsCount: number;
   }[];
 };
 
-const DATA_ROOT = path.join(process.cwd(), "src/app/lib/data/games");
-const IMAGE_ROOT = path.join(process.cwd(), "public/images/games");
+type BuilderQuestion = {
+  id: string;
+  title: string;
+  options: Record<string, string>;
+  correct: string;
+  image?: string;
+};
 
+type BuilderQuiz = {
+  id: string;
+  title: string;
+  questions: BuilderQuestion[];
+};
+
+type LifecycleAction =
+  | "submit_review"
+  | "request_changes"
+  | "publish"
+  | "archive"
+  | "restore_draft"
+  | "rollback"
+  | "comment"
+  | "flag"
+  | "resolve_flag";
+
+const DATA_ROOT = path.join(process.cwd(), "data", "quizzes");
+const IMAGE_ROOT = path.join(process.cwd(), "public", "images", "quizzes");
+const PUBLIC_ROOT = path.join(process.cwd(), "public");
+
+const QUIZ_TOPIC_MARKER = "-quiz-";
+const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
+const MAX_MUTATION_BYTES = 12 * 1024 * 1024; // 12 MB
+const MAX_JSON_BYTES = 512 * 1024; // 512 KB
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB per image
+const MAX_IMAGE_FILES = 64;
+const MUTATION_RATE_LIMIT_WINDOW_MS = Number.parseInt(
+  process.env.ADMIN_MUTATION_RATE_WINDOW_MS ?? "60000",
+  10
+);
+const MUTATION_RATE_LIMIT_MAX = Number.parseInt(
+  process.env.ADMIN_MUTATION_RATE_LIMIT ?? "20",
+  10
+);
 
 function formatTopicTitle(id: string) {
   return id
@@ -26,62 +96,140 @@ function formatTopicTitle(id: string) {
     .replace(/\b\w/g, (match) => match.toUpperCase());
 }
 
-async function readTopics(): Promise<TopicSummary[]> {
-  const entries = await fs.readdir(DATA_ROOT, { withFileTypes: true });
-  const topics: TopicSummary[] = [];
+function clientIp(req: Request) {
+  const forwardedFor = req.headers.get("x-forwarded-for");
+  const xRealIp = req.headers.get("x-real-ip");
+  return forwardedFor?.split(",")[0]?.trim() || xRealIp?.trim() || "unknown";
+}
 
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const topicId = entry.name;
-    const topicDir = path.join(DATA_ROOT, topicId);
-    const quizEntries = await fs.readdir(topicDir, { withFileTypes: true });
-    const quizzes: TopicSummary["quizzes"] = [];
+function auditContext(req: Request) {
+  const ip = clientIp(req);
+  return {
+    requestId:
+      req.headers.get("x-request-id") ??
+      req.headers.get("x-correlation-id") ??
+      randomUUID(),
+    method: req.method,
+    ip,
+    userAgent: req.headers.get("user-agent") ?? "unknown",
+  };
+}
 
-    for (const quizEntry of quizEntries) {
-      if (!quizEntry.isFile() || !quizEntry.name.endsWith(".json")) continue;
-      const quizPath = path.join(topicDir, quizEntry.name);
-      const quizRaw = await fs.readFile(quizPath, "utf8");
-      let quizData: { id?: string; title?: string; questions?: unknown[] };
+function typedError(
+  status: number,
+  code: string,
+  message: string,
+  retryAfterMs?: number
+) {
+  const headers: Record<string, string> = {};
+  if (retryAfterMs && retryAfterMs > 0) {
+    headers["Retry-After"] = String(Math.max(1, Math.ceil(retryAfterMs / 1000)));
+  }
+  return NextResponse.json(
+    {
+      ok: false,
+      code,
+      error: message,
+      ...(retryAfterMs && retryAfterMs > 0 ? { retryAfterMs } : {}),
+    },
+    { status, headers }
+  );
+}
 
-      try {
-        quizData = JSON.parse(quizRaw);
-      } catch {
-        quizData = {};
-      }
-
-      const quizId = quizEntry.name.replace(/\.json$/, "");
-      const quizTitle =
-        typeof quizData.title === "string" && quizData.title.trim()
-          ? quizData.title.trim()
-          : quizId;
-      const questionCount = Array.isArray(quizData.questions)
-        ? quizData.questions.length
-        : 0;
-      let missingImages = 0;
-
-      if (questionCount > 0) {
-        const imageDir = path.join(IMAGE_ROOT, topicId, quizId);
-        for (let idx = 0; idx < questionCount; idx += 1) {
-          const imagePath = path.join(imageDir, `q${idx + 1}.jpg`);
-          try {
-            await fs.access(imagePath);
-          } catch {
-            missingImages += 1;
-          }
-        }
-      }
-
-      quizzes.push({ id: quizId, title: quizTitle, questionCount, missingImages });
+type GuardResult =
+  | {
+      ok: true;
+      identity: AdminIdentity;
+      audit: ReturnType<typeof auditContext>;
     }
+  | {
+      ok: false;
+      response: NextResponse;
+    };
 
-    topics.push({
-      id: topicId,
-      title: formatTopicTitle(topicId),
-      quizzes: quizzes.sort((a, b) => a.title.localeCompare(b.title)),
+async function guardAdminRequest(
+  req: Request,
+  capability: AdminCapability,
+  withMutationRateLimit: boolean
+): Promise<GuardResult> {
+  const audit = auditContext(req);
+  const auth = authorizeAdminRequest(req, capability);
+  if (!auth.ok) {
+    opsLogger.warn("admin_quiz_mutation_rejected", {
+      ...audit,
+      reason: auth.reason,
+      status: auth.status,
+      capability,
     });
+    const code = auth.status === 403 ? "FORBIDDEN" : "NOT_AUTHORIZED";
+    return { ok: false, response: typedError(auth.status, code, auth.message) };
   }
 
-  return topics.sort((a, b) => a.title.localeCompare(b.title));
+  if (withMutationRateLimit) {
+    const limitDecision = await evaluateRateLimits([
+      {
+        namespace: "admin:quiz-builder:ip",
+        key: `${audit.ip}:${req.method}`,
+        limit: MUTATION_RATE_LIMIT_MAX,
+        windowMs: MUTATION_RATE_LIMIT_WINDOW_MS,
+      },
+      {
+        namespace: "admin:quiz-builder:actor",
+        key: `${auth.identity.actor}:${req.method}`,
+        limit: MUTATION_RATE_LIMIT_MAX,
+        windowMs: MUTATION_RATE_LIMIT_WINDOW_MS,
+      },
+    ]);
+
+    if (!limitDecision.allowed) {
+      opsLogger.warn("admin_quiz_mutation_rejected", {
+        ...audit,
+        reason: "rate_limited",
+        capability,
+        actor: auth.identity.actor,
+        role: auth.identity.role,
+        retryAfterMs: limitDecision.retryAfterMs,
+      });
+      return {
+        ok: false,
+        response: typedError(
+          429,
+          "RATE_LIMITED",
+          "Too many mutation requests. Please retry later.",
+          limitDecision.retryAfterMs
+        ),
+      };
+    }
+  }
+
+  if (withMutationRateLimit) {
+    const contentLength = Number.parseInt(req.headers.get("content-length") ?? "", 10);
+    if (Number.isFinite(contentLength) && contentLength > MAX_MUTATION_BYTES) {
+      opsLogger.warn("admin_quiz_mutation_rejected", {
+        ...audit,
+        reason: "payload_too_large",
+        contentLength,
+        actor: auth.identity.actor,
+        role: auth.identity.role,
+      });
+      return {
+        ok: false,
+        response: typedError(413, "PAYLOAD_TOO_LARGE", "Payload too large."),
+      };
+    }
+  }
+
+  return { ok: true, identity: auth.identity, audit };
+}
+
+const ROLE_RANK: Record<AdminRole, number> = {
+  viewer: 1,
+  editor: 2,
+  admin: 3,
+};
+
+function hasMinimumRole(identity: AdminIdentity, minimumRole: AdminRole) {
+  return ROLE_RANK[identity.role] >= ROLE_RANK[minimumRole];
 }
 
 function isJpeg(file: File) {
@@ -90,38 +238,440 @@ function isJpeg(file: File) {
   return lowered.endsWith(".jpg") || lowered.endsWith(".jpeg");
 }
 
-export async function GET(req: Request) {
-  const reqUrl = new URL(req.url);
-  const topicId = reqUrl.searchParams.get("topicId");
-  const quizId = reqUrl.searchParams.get("quizId");
+function toCanonicalQuizId(topicId: string, localQuizId: string) {
+  if (localQuizId.startsWith(`${topicId}-`)) {
+    return localQuizId;
+  }
+  if (localQuizId.startsWith("quiz-")) {
+    return `${topicId}-${localQuizId}`;
+  }
+  return `${topicId}-quiz-${localQuizId}`;
+}
 
-  if (topicId && quizId) {
-    const quizPath = path.join(DATA_ROOT, topicId, `${quizId}.json`);
-    try {
-      const quizRaw = await fs.readFile(quizPath, "utf8");
-      const quizData = JSON.parse(quizRaw) as {
-        id?: string;
-        title?: string;
-        questions?: unknown[];
+function deriveTopicAndLocalQuizId(canonicalQuizId: string) {
+  const markerIndex = canonicalQuizId.indexOf(QUIZ_TOPIC_MARKER);
+  if (markerIndex > 0) {
+    return {
+      topicId: canonicalQuizId.slice(0, markerIndex),
+      localQuizId: canonicalQuizId.slice(markerIndex + 1),
+    };
+  }
+
+  const firstDash = canonicalQuizId.indexOf("-");
+  if (firstDash > 0) {
+    return {
+      topicId: canonicalQuizId.slice(0, firstDash),
+      localQuizId: canonicalQuizId.slice(firstDash + 1),
+    };
+  }
+
+  return {
+    topicId: canonicalQuizId,
+    localQuizId: canonicalQuizId,
+  };
+}
+
+function imageFileNameForQuestion(question: QuizQuestion, index: number) {
+  const slugged = slugify(question.id);
+  return `${slugged || `q${index + 1}`}.jpg`;
+}
+
+function canonicalImageWebPath(canonicalQuizId: string, question: QuizQuestion, index: number) {
+  return `/images/quizzes/${canonicalQuizId}/${imageFileNameForQuestion(question, index)}`;
+}
+
+function imageWebPathToFsPath(webPath: string) {
+  if (!webPath.startsWith("/images/quizzes/")) {
+    return null;
+  }
+  return path.join(PUBLIC_ROOT, webPath.replace(/^\/+/, ""));
+}
+
+async function pathExists(filePath: string) {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readCanonicalQuiz(filePath: string): Promise<QuizV2 | null> {
+  let raw: string;
+  try {
+    raw = await fs.readFile(filePath, "utf8");
+  } catch {
+    return null;
+  }
+
+  let parsed: QuizV2;
+  try {
+    parsed = JSON.parse(raw) as QuizV2;
+  } catch {
+    return null;
+  }
+
+  const validation = validateQuiz(parsed);
+  if (!validation.ok) {
+    return null;
+  }
+
+  return parsed;
+}
+
+function toBuilderQuiz(quiz: QuizV2): BuilderQuiz {
+  return {
+    id: quiz.id,
+    title: quiz.title,
+    questions: quiz.questions.map((question) => ({
+      id: question.id,
+      title: question.prompt,
+      options: Object.fromEntries(question.options.map((option) => [option.id, option.text])),
+      correct: question.correctOptionId ?? "",
+      ...(question.image ? { image: question.image } : {}),
+    })),
+  };
+}
+
+function normalizeOptions(rawOptions: unknown): QuizOption[] {
+  if (Array.isArray(rawOptions)) {
+    return rawOptions
+      .map((rawOption, index) => {
+        if (rawOption && typeof rawOption === "object") {
+          const candidate = rawOption as { id?: unknown; text?: unknown };
+          const id = String(candidate.id ?? "").trim();
+          return {
+            id: id || OPTION_LETTERS[index] || `opt-${index + 1}`,
+            text: String(candidate.text ?? "").trim(),
+          };
+        }
+
+        return {
+          id: OPTION_LETTERS[index] || `opt-${index + 1}`,
+          text: String(rawOption ?? "").trim(),
+        };
+      })
+      .filter((option) => option.id);
+  }
+
+  if (rawOptions && typeof rawOptions === "object") {
+    return Object.entries(rawOptions as Record<string, unknown>).map(([key, value], index) => ({
+      id: key.trim() || OPTION_LETTERS[index] || `opt-${index + 1}`,
+      text: String(value ?? "").trim(),
+    }));
+  }
+
+  return [];
+}
+
+function normalizeCorrectOptionId(rawCorrect: unknown, options: QuizOption[]) {
+  if (typeof rawCorrect !== "string") return null;
+  const normalized = rawCorrect.trim();
+  if (!normalized) return null;
+
+  const exact = options.find((option) => option.id === normalized);
+  if (exact) return exact.id;
+
+  const insensitive = options.find(
+    (option) => option.id.toUpperCase() === normalized.toUpperCase()
+  );
+  if (insensitive) return insensitive.id;
+
+  return normalized;
+}
+
+function normalizeQuestion(rawQuestion: unknown, index: number): QuizQuestion {
+  const candidate = (rawQuestion ?? {}) as {
+    id?: unknown;
+    prompt?: unknown;
+    title?: unknown;
+    options?: unknown;
+    correctOptionId?: unknown;
+    correct?: unknown;
+  };
+
+  const id = String(candidate.id ?? `q${index + 1}`).trim() || `q${index + 1}`;
+  const prompt = String(candidate.prompt ?? candidate.title ?? "").trim();
+  const options = normalizeOptions(candidate.options);
+
+  const correctOptionId = normalizeCorrectOptionId(
+    candidate.correctOptionId ?? candidate.correct,
+    options
+  );
+
+  return {
+    id,
+    prompt,
+    options,
+    correctOptionId,
+  };
+}
+
+function normalizeIncomingQuiz(
+  rawQuiz: unknown,
+  topicId: string,
+  localQuizId: string,
+  titleOverride: string
+): { ok: true; quiz: QuizV2; canonicalQuizId: string } | { ok: false; error: string } {
+  const candidate = (rawQuiz ?? {}) as {
+    title?: unknown;
+    questions?: unknown;
+  };
+
+  if (!Array.isArray(candidate.questions) || candidate.questions.length === 0) {
+    return { ok: false, error: "O JSON precisa de uma lista de perguntas." };
+  }
+
+  const canonicalQuizId = toCanonicalQuizId(topicId, localQuizId);
+  const normalizedTitle =
+    titleOverride ||
+    (typeof candidate.title === "string" && candidate.title.trim()
+      ? candidate.title.trim()
+      : canonicalQuizId);
+
+  const questions = candidate.questions.map((question, index) =>
+    normalizeQuestion(question, index)
+  );
+
+  return {
+    ok: true,
+    canonicalQuizId,
+    quiz: {
+      id: canonicalQuizId,
+      title: normalizedTitle,
+      version: 2,
+      source: {
+        provider: "quiz-builder",
+        url: `topic:${topicId}`,
+      },
+      questions,
+    },
+  };
+}
+
+function quizPathCandidates(topicId: string, localQuizId: string) {
+  const canonical = toCanonicalQuizId(topicId, localQuizId);
+  const prefixed = `${topicId}-${localQuizId}`;
+  const raw = localQuizId;
+  return Array.from(new Set([canonical, prefixed, raw])).map((quizId) => ({
+    quizId,
+    filePath: path.join(DATA_ROOT, `${quizId}.json`),
+  }));
+}
+
+async function findQuizByTopicAndLocalId(topicId: string, localQuizId: string) {
+  for (const candidate of quizPathCandidates(topicId, localQuizId)) {
+    if (await pathExists(candidate.filePath)) {
+      const quiz = await readCanonicalQuiz(candidate.filePath);
+      if (!quiz) return null;
+      return {
+        canonicalQuizId: candidate.quizId,
+        filePath: candidate.filePath,
+        quiz,
       };
-      return NextResponse.json({ quiz: quizData });
-    } catch {
-      return NextResponse.json({ error: "Quiz não encontrado." }, { status: 404 });
     }
   }
 
-  const topics = await readTopics();
+  return null;
+}
+
+function parseLifecycleState(rawState: string | null): QuizLifecycleState | null {
+  if (
+    rawState === "draft" ||
+    rawState === "in_review" ||
+    rawState === "published" ||
+    rawState === "archived"
+  ) {
+    return rawState;
+  }
+  return null;
+}
+
+async function readTopics(stateFilter?: QuizLifecycleState): Promise<TopicSummary[]> {
+  let entries: string[] = [];
+  try {
+    entries = await fs.readdir(DATA_ROOT);
+  } catch {
+    return [];
+  }
+
+  const lifecycleSummaries = await listQuizLifecycleSummaries();
+  const lifecycleByQuizId = new Map(
+    lifecycleSummaries.map((summary) => [summary.quizId, summary])
+  );
+
+  const quizFiles = entries.filter((entry) => entry.endsWith(".json")).sort();
+  const topicsMap = new Map<string, TopicSummary>();
+
+  for (const quizFile of quizFiles) {
+    const quizPath = path.join(DATA_ROOT, quizFile);
+    const quiz = await readCanonicalQuiz(quizPath);
+    if (!quiz) continue;
+
+    const { topicId, localQuizId } = deriveTopicAndLocalQuizId(quiz.id);
+
+    const missingChecks = await Promise.all(
+      quiz.questions.map(async (question) => {
+        if (!question.image) return true;
+        const imagePath = imageWebPathToFsPath(question.image);
+        if (!imagePath) return true;
+        return !(await pathExists(imagePath));
+      })
+    );
+
+    const missingImages = missingChecks.filter(Boolean).length;
+    const lifecycle = lifecycleByQuizId.get(quiz.id);
+    const state = lifecycle?.state ?? "published";
+    if (stateFilter && state !== stateFilter) {
+      continue;
+    }
+
+    const topic =
+      topicsMap.get(topicId) ??
+      {
+        id: topicId,
+        title: formatTopicTitle(topicId),
+        quizzes: [],
+      };
+
+    topic.quizzes.push({
+      id: localQuizId,
+      title: quiz.title,
+      questionCount: quiz.questions.length,
+      missingImages,
+      state,
+      currentVersionId: lifecycle?.currentVersionId ?? null,
+      publishedVersionId: lifecycle?.publishedVersionId ?? null,
+      openFlags: lifecycle?.openFlags ?? 0,
+      commentsCount: lifecycle?.commentsCount ?? 0,
+    });
+
+    topicsMap.set(topicId, topic);
+  }
+
+  const topics = Array.from(topicsMap.values());
+  topics.forEach((topic) => {
+    topic.quizzes.sort((a, b) => a.title.localeCompare(b.title));
+  });
+  topics.sort((a, b) => a.title.localeCompare(b.title));
+
+  return topics;
+}
+
+function parseImageUploads(form: FormData):
+  | { ok: true; files: Map<number, File>; count: number }
+  | { ok: false; response: NextResponse } {
+  const files = new Map<number, File>();
+  let count = 0;
+
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("image_")) continue;
+    if (!(value instanceof File) || value.size <= 0) continue;
+
+    count += 1;
+    if (count > MAX_IMAGE_FILES) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: `Too many uploaded images. Limit is ${MAX_IMAGE_FILES}.` },
+          { status: 400 }
+        ),
+      };
+    }
+
+    if (!isJpeg(value)) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: "All uploaded images must be JPG/JPEG files." },
+          { status: 400 }
+        ),
+      };
+    }
+
+    if (value.size > MAX_IMAGE_BYTES) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: `Image file too large. Max is ${MAX_IMAGE_BYTES} bytes.` },
+          { status: 413 }
+        ),
+      };
+    }
+
+    const indexRaw = key.slice("image_".length);
+    const index = Number.parseInt(indexRaw, 10);
+    if (!Number.isInteger(index) || index < 0) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: "Invalid image field name." },
+          { status: 400 }
+        ),
+      };
+    }
+
+    files.set(index, value);
+  }
+
+  return { ok: true, files, count };
+}
+
+function hasOutOfBoundsImageIndex(imageFiles: Map<number, File>, questionCount: number) {
+  for (const index of imageFiles.keys()) {
+    if (index >= questionCount) return true;
+  }
+  return false;
+}
+
+export async function GET(req: Request) {
+  const auth = await guardAdminRequest(req, "quiz:read", false);
+  if (!auth.ok) return auth.response;
+
+  const reqUrl = new URL(req.url);
+  const stateRaw = reqUrl.searchParams.get("state");
+  const stateFilter = parseLifecycleState(stateRaw);
+  if (stateRaw && !stateFilter) {
+    return NextResponse.json({ error: "Invalid lifecycle state filter." }, { status: 400 });
+  }
+
+  if (reqUrl.searchParams.get("lifecycle") === "1") {
+    const quizzes = await listQuizLifecycleSummaries(stateFilter ?? undefined);
+    return NextResponse.json({ quizzes });
+  }
+
+  const topicId = reqUrl.searchParams.get("topicId");
+  const localQuizId = reqUrl.searchParams.get("quizId");
+
+  if (topicId && localQuizId) {
+    if (!isSlug(topicId) || !isSlug(localQuizId)) {
+      return NextResponse.json({ error: "Slug inválido para tema ou quiz." }, { status: 400 });
+    }
+
+    const loaded = await findQuizByTopicAndLocalId(topicId, localQuizId);
+    if (!loaded) {
+      return NextResponse.json({ error: "Quiz não encontrado." }, { status: 404 });
+    }
+
+    const lifecycle = await getQuizLifecycleDetails(loaded.canonicalQuizId);
+    return NextResponse.json({ quiz: toBuilderQuiz(loaded.quiz), lifecycle });
+  }
+
+  const topics = await readTopics(stateFilter ?? undefined);
   return NextResponse.json({ topics });
 }
 
 export async function POST(req: Request) {
+  const guard = await guardAdminRequest(req, "quiz:mutate", true);
+  if (!guard.ok) return guard.response;
+
   const form = await req.formData();
   const topicId = String(form.get("topicId") ?? "").trim();
-  const quizId = String(form.get("quizId") ?? "").trim();
+  const localQuizId = String(form.get("quizId") ?? "").trim();
   const quizTitle = String(form.get("quizTitle") ?? "").trim();
   const quizFile = form.get("quizFile");
 
-  if (!isSlug(topicId) || !isSlug(quizId)) {
+  if (!isSlug(topicId) || !isSlug(localQuizId)) {
     return NextResponse.json(
       { error: "Slug inválido para tema ou quiz." },
       { status: 400 }
@@ -135,22 +685,16 @@ export async function POST(req: Request) {
     );
   }
 
-  const topicDir = path.join(DATA_ROOT, topicId);
-  const quizPath = path.join(topicDir, `${quizId}.json`);
-
-  try {
-    await fs.access(quizPath);
+  if (quizFile.size > MAX_JSON_BYTES) {
     return NextResponse.json(
-      { error: "Já existe um quiz com este nome." },
-      { status: 409 }
+      { error: `Arquivo JSON excede o limite de ${MAX_JSON_BYTES} bytes.` },
+      { status: 413 }
     );
-  } catch {
-    // ok to create
   }
 
-  let quizData: { title?: string; questions?: unknown[] };
+  let parsedQuiz: unknown;
   try {
-    quizData = JSON.parse(await quizFile.text());
+    parsedQuiz = JSON.parse(await quizFile.text());
   } catch {
     return NextResponse.json(
       { error: "JSON inválido." },
@@ -158,178 +702,439 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!Array.isArray(quizData.questions) || quizData.questions.length === 0) {
+  const normalized = normalizeIncomingQuiz(parsedQuiz, topicId, localQuizId, quizTitle);
+  if (!normalized.ok) {
     return NextResponse.json(
-      { error: "O JSON precisa de uma lista de perguntas." },
+      { error: normalized.error },
       { status: 400 }
     );
   }
 
-  const imageFiles: Array<File | null> = [];
-
-  for (let idx = 0; idx < quizData.questions.length; idx += 1) {
-    const raw = quizData.questions[idx] as {
-      id?: unknown;
-      title?: unknown;
-      options?: unknown;
-      correct?: unknown;
-    };
-
-    const title = String(raw?.title ?? "").trim();
-    if (!title) {
-      return NextResponse.json(
-        { error: `Título ausente na pergunta ${idx + 1}.` },
-        { status: 400 }
-      );
-    }
-
-    if (!raw?.options || typeof raw.options !== "object") {
-      return NextResponse.json(
-        { error: `Opções inválidas na pergunta ${idx + 1}.` },
-        { status: 400 }
-      );
-    }
-
-    const imageFile = form.get(`image_${idx}`);
-    if (imageFile instanceof File && imageFile.size > 0) {
-      if (!isJpeg(imageFile)) {
-        return NextResponse.json(
-          { error: `A imagem da pergunta ${idx + 1} precisa ser JPG.` },
-          { status: 400 }
-        );
-      }
-      imageFiles[idx] = imageFile;
-    } else {
-      imageFiles[idx] = null;
-    }
+  const quizPath = path.join(DATA_ROOT, `${normalized.canonicalQuizId}.json`);
+  if (await pathExists(quizPath)) {
+    return NextResponse.json(
+      { error: "Já existe um quiz com este nome." },
+      { status: 409 }
+    );
   }
 
-  const normalizedQuestions = quizData.questions.map((rawQuestion, idx) => {
-    const raw = rawQuestion as {
-      id?: unknown;
-      title?: unknown;
-      options?: Record<string, string>;
-      correct?: unknown;
-    };
-    const entry: {
-      id: string;
-      title: string;
-      options: Record<string, string>;
-      correct: string;
-      image?: string;
-    } = {
-      id: String(raw?.id ?? `q${idx + 1}`),
-      title: String(raw?.title ?? "").trim(),
-      options: raw?.options ?? {},
-      correct: String(raw?.correct ?? ""),
-      image: `/images/games/${topicId}/${quizId}/q${idx + 1}.jpg`,
-    };
+  const imageUploadResult = parseImageUploads(form);
+  if (!imageUploadResult.ok) {
+    return imageUploadResult.response;
+  }
 
-    return entry;
-  });
+  if (
+    imageUploadResult.count > normalized.quiz.questions.length ||
+    hasOutOfBoundsImageIndex(imageUploadResult.files, normalized.quiz.questions.length)
+  ) {
+    return NextResponse.json(
+      { error: "Número de imagens inválido para este quiz." },
+      { status: 400 }
+    );
+  }
 
-  await fs.mkdir(topicDir, { recursive: true });
-
-  const output = {
-    ...quizData,
-    id: quizId,
-    title: quizTitle || (typeof quizData.title === "string" ? quizData.title : quizId),
-    questions: normalizedQuestions,
+  const quizWithCanonicalImages: QuizV2 = {
+    ...normalized.quiz,
+    questions: normalized.quiz.questions.map((question, index) => ({
+      ...question,
+      image: canonicalImageWebPath(normalized.canonicalQuizId, question, index),
+    })),
   };
 
-  await fs.writeFile(quizPath, JSON.stringify(output, null, 2));
+  const validation = validateQuiz(quizWithCanonicalImages);
+  if (!validation.ok) {
+    return NextResponse.json(
+      { error: validation.errors.join(" ") },
+      { status: 400 }
+    );
+  }
 
-  if (imageFiles.some(Boolean)) {
-    const imageDir = path.join(IMAGE_ROOT, topicId, quizId);
+  await fs.mkdir(DATA_ROOT, { recursive: true });
+  await fs.writeFile(quizPath, `${JSON.stringify(quizWithCanonicalImages, null, 2)}\n`);
+
+  if (imageUploadResult.files.size > 0) {
+    const imageDir = path.join(IMAGE_ROOT, normalized.canonicalQuizId);
     await fs.mkdir(imageDir, { recursive: true });
 
-    for (let idx = 0; idx < imageFiles.length; idx += 1) {
-      const imageFile = imageFiles[idx];
-      if (!imageFile) continue;
-      const targetPath = path.join(imageDir, `q${idx + 1}.jpg`);
+    for (const [index, imageFile] of imageUploadResult.files.entries()) {
+      const question = quizWithCanonicalImages.questions[index];
+      const targetPath = path.join(imageDir, imageFileNameForQuestion(question, index));
       const buffer = Buffer.from(await imageFile.arrayBuffer());
       await fs.writeFile(targetPath, buffer);
     }
   }
 
-  return NextResponse.json({ ok: true });
+  const captured = await captureQuizVersion({
+    quiz: quizWithCanonicalImages,
+    identity: {
+      actor: guard.identity.actor,
+      role: guard.identity.role,
+    },
+    action: "quiz_create",
+    nextState: "draft",
+    note: "Created quiz draft from builder upload.",
+  });
+
+  await invalidateQuizCache();
+
+  opsLogger.info("admin_quiz_mutation_applied", {
+    ...guard.audit,
+    actor: guard.identity.actor,
+    role: guard.identity.role,
+    action: "quiz_create",
+    topicId,
+    localQuizId,
+    canonicalQuizId: normalized.canonicalQuizId,
+    questionCount: quizWithCanonicalImages.questions.length,
+    uploadedImages: imageUploadResult.files.size,
+    lifecycleState: captured.record.state,
+    versionId: captured.version.versionId,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    quizId: normalized.canonicalQuizId,
+    lifecycle: {
+      state: captured.record.state,
+      currentVersionId: captured.record.currentVersionId,
+      publishedVersionId: captured.record.publishedVersionId,
+    },
+  });
 }
 
 export async function PUT(req: Request) {
+  const guard = await guardAdminRequest(req, "quiz:mutate", true);
+  if (!guard.ok) return guard.response;
+
   const form = await req.formData();
   const topicId = String(form.get("topicId") ?? "").trim();
-  const quizId = String(form.get("quizId") ?? "").trim();
+  const localQuizId = String(form.get("quizId") ?? "").trim();
 
-  if (!isSlug(topicId) || !isSlug(quizId)) {
+  if (!isSlug(topicId) || !isSlug(localQuizId)) {
     return NextResponse.json(
       { error: "Slug inválido para tema ou quiz." },
       { status: 400 }
     );
   }
 
-  const quizPath = path.join(DATA_ROOT, topicId, `${quizId}.json`);
-  let quizData: { questions?: unknown[] };
-
-  try {
-    const quizRaw = await fs.readFile(quizPath, "utf8");
-    quizData = JSON.parse(quizRaw);
-  } catch {
+  const loaded = await findQuizByTopicAndLocalId(topicId, localQuizId);
+  if (!loaded) {
     return NextResponse.json(
       { error: "Quiz não encontrado." },
       { status: 404 }
     );
   }
 
-  if (!Array.isArray(quizData.questions) || quizData.questions.length === 0) {
+  const imageUploadResult = parseImageUploads(form);
+  if (!imageUploadResult.ok) {
+    return imageUploadResult.response;
+  }
+
+  if (
+    imageUploadResult.count > loaded.quiz.questions.length ||
+    hasOutOfBoundsImageIndex(imageUploadResult.files, loaded.quiz.questions.length)
+  ) {
     return NextResponse.json(
-      { error: "Quiz inválido ou sem perguntas." },
+      { error: "Número de imagens inválido para este quiz." },
       { status: 400 }
     );
   }
 
-  const imageDir = path.join(IMAGE_ROOT, topicId, quizId);
+  const imageDir = path.join(IMAGE_ROOT, loaded.canonicalQuizId);
   await fs.mkdir(imageDir, { recursive: true });
 
-  const updatedQuestions = [];
-  for (let idx = 0; idx < quizData.questions.length; idx += 1) {
-    const rawQuestion = quizData.questions[idx] as {
-      id?: unknown;
-      title?: unknown;
-      options?: Record<string, string>;
-      correct?: unknown;
-      image?: string;
-    };
-    const imageFile = form.get(`image_${idx}`);
-    let nextImage = rawQuestion?.image;
+  const updatedQuestions: QuizQuestion[] = [];
+  for (let index = 0; index < loaded.quiz.questions.length; index += 1) {
+    const question = loaded.quiz.questions[index];
+    const imageFile = imageUploadResult.files.get(index);
+    let nextImage = question.image ?? null;
 
-    if (imageFile instanceof File && imageFile.size > 0) {
-      if (!isJpeg(imageFile)) {
-        return NextResponse.json(
-          { error: `A imagem da pergunta ${idx + 1} precisa ser JPG.` },
-          { status: 400 }
-        );
-      }
-      const targetPath = path.join(imageDir, `q${idx + 1}.jpg`);
-      nextImage = `/images/games/${topicId}/${quizId}/q${idx + 1}.jpg`;
+    if (imageFile) {
+      const targetPath = path.join(imageDir, imageFileNameForQuestion(question, index));
+      nextImage = canonicalImageWebPath(loaded.canonicalQuizId, question, index);
       const buffer = Buffer.from(await imageFile.arrayBuffer());
       await fs.writeFile(targetPath, buffer);
-    }
-
-    if (nextImage) {
-      nextImage = `/images/games/${topicId}/${quizId}/q${idx + 1}.jpg`;
+    } else if (nextImage && !nextImage.startsWith(`/images/quizzes/${loaded.canonicalQuizId}/`)) {
+      nextImage = canonicalImageWebPath(loaded.canonicalQuizId, question, index);
     }
 
     updatedQuestions.push({
-      ...rawQuestion,
-      image: nextImage,
+      ...question,
+      ...(nextImage ? { image: nextImage } : {}),
     });
   }
 
-  const output = {
-    ...quizData,
+  const output: QuizV2 = {
+    ...loaded.quiz,
     questions: updatedQuestions,
   };
 
-  await fs.writeFile(quizPath, JSON.stringify(output, null, 2));
-  return NextResponse.json({ ok: true });
+  const validation = validateQuiz(output);
+  if (!validation.ok) {
+    return NextResponse.json(
+      { error: validation.errors.join(" ") },
+      { status: 400 }
+    );
+  }
+
+  const previousLifecycle = await getQuizGovernanceRecord(loaded.canonicalQuizId);
+  const nextLifecycleState: QuizLifecycleState = previousLifecycle
+    ? previousLifecycle.state === "published"
+      ? "draft"
+      : previousLifecycle.state
+    : "published";
+
+  await fs.writeFile(loaded.filePath, `${JSON.stringify(output, null, 2)}\n`);
+
+  const captured = await captureQuizVersion({
+    quiz: output,
+    identity: {
+      actor: guard.identity.actor,
+      role: guard.identity.role,
+    },
+    action: "quiz_update",
+    nextState: nextLifecycleState,
+    note:
+      nextLifecycleState === "draft"
+        ? "Updated quiz and moved published content back to draft for review."
+        : "Updated published quiz image set.",
+  });
+
+  await invalidateQuizCache();
+
+  opsLogger.info("admin_quiz_mutation_applied", {
+    ...guard.audit,
+    actor: guard.identity.actor,
+    role: guard.identity.role,
+    action: "quiz_update_images",
+    topicId,
+    localQuizId,
+    canonicalQuizId: loaded.canonicalQuizId,
+    updatedImages: imageUploadResult.files.size,
+    lifecycleState: captured.record.state,
+    versionId: captured.version.versionId,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    quizId: loaded.canonicalQuizId,
+    lifecycle: {
+      state: captured.record.state,
+      currentVersionId: captured.record.currentVersionId,
+      publishedVersionId: captured.record.publishedVersionId,
+    },
+  });
+}
+
+type LifecycleMutationBody = {
+  action?: unknown;
+  topicId?: unknown;
+  quizId?: unknown;
+  comment?: unknown;
+  reason?: unknown;
+  versionId?: unknown;
+  flagId?: unknown;
+};
+
+function requireLifecycleRole(identity: AdminIdentity, minimumRole: AdminRole) {
+  if (!hasMinimumRole(identity, minimumRole)) {
+    return typedError(403, "FORBIDDEN", "Insufficient lifecycle permissions.");
+  }
+  return null;
+}
+
+async function resolveCanonicalLifecycleQuizId(topicId: string, localQuizId: string) {
+  const loaded = await findQuizByTopicAndLocalId(topicId, localQuizId);
+  if (loaded) return loaded.canonicalQuizId;
+  const fallback = toCanonicalQuizId(topicId, localQuizId);
+  const lifecycle = await getQuizLifecycleDetails(fallback);
+  if (!lifecycle) return null;
+  return fallback;
+}
+
+export async function PATCH(req: Request) {
+  const guard = await guardAdminRequest(req, "quiz:mutate", true);
+  if (!guard.ok) return guard.response;
+
+  let body: LifecycleMutationBody;
+  try {
+    body = (await req.json()) as LifecycleMutationBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  const action = String(body.action ?? "").trim() as LifecycleAction;
+  if (
+    ![
+      "submit_review",
+      "request_changes",
+      "publish",
+      "archive",
+      "restore_draft",
+      "rollback",
+      "comment",
+      "flag",
+      "resolve_flag",
+    ].includes(action)
+  ) {
+    return NextResponse.json({ error: "Unsupported lifecycle action." }, { status: 400 });
+  }
+
+  const topicId = String(body.topicId ?? "").trim();
+  const localQuizId = String(body.quizId ?? "").trim();
+  if (!isSlug(topicId) || !isSlug(localQuizId)) {
+    return NextResponse.json({ error: "Invalid topic or quiz id." }, { status: 400 });
+  }
+
+  const canonicalQuizId = await resolveCanonicalLifecycleQuizId(topicId, localQuizId);
+  if (!canonicalQuizId) {
+    return NextResponse.json({ error: "Quiz not found." }, { status: 404 });
+  }
+
+  const identity = {
+    actor: guard.identity.actor,
+    role: guard.identity.role,
+  };
+
+  try {
+    if (action === "submit_review") {
+      const permissionError = requireLifecycleRole(guard.identity, "editor");
+      if (permissionError) return permissionError;
+      const comment = String(body.comment ?? "").trim();
+      const record = await transitionQuizLifecycle({
+        quizId: canonicalQuizId,
+        nextState: "in_review",
+        identity,
+        comment: comment || undefined,
+      });
+      await invalidateQuizCache();
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "request_changes") {
+      const permissionError = requireLifecycleRole(guard.identity, "editor");
+      if (permissionError) return permissionError;
+      const comment = String(body.comment ?? "").trim();
+      const record = await transitionQuizLifecycle({
+        quizId: canonicalQuizId,
+        nextState: "draft",
+        identity,
+        comment: comment || "Changes requested.",
+      });
+      await invalidateQuizCache();
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "publish") {
+      const permissionError = requireLifecycleRole(guard.identity, "editor");
+      if (permissionError) return permissionError;
+      const comment = String(body.comment ?? "").trim();
+      const record = await transitionQuizLifecycle({
+        quizId: canonicalQuizId,
+        nextState: "published",
+        identity,
+        comment: comment || undefined,
+      });
+      await invalidateQuizCache();
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "archive") {
+      const permissionError = requireLifecycleRole(guard.identity, "admin");
+      if (permissionError) return permissionError;
+      const comment = String(body.comment ?? "").trim();
+      const record = await transitionQuizLifecycle({
+        quizId: canonicalQuizId,
+        nextState: "archived",
+        identity,
+        comment: comment || undefined,
+      });
+      await invalidateQuizCache();
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "restore_draft") {
+      const permissionError = requireLifecycleRole(guard.identity, "admin");
+      if (permissionError) return permissionError;
+      const comment = String(body.comment ?? "").trim();
+      const record = await transitionQuizLifecycle({
+        quizId: canonicalQuizId,
+        nextState: "draft",
+        identity,
+        comment: comment || "Archived quiz moved back to draft.",
+      });
+      await invalidateQuizCache();
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "rollback") {
+      const permissionError = requireLifecycleRole(guard.identity, "admin");
+      if (permissionError) return permissionError;
+      const versionId = String(body.versionId ?? "").trim();
+      if (!versionId) {
+        return NextResponse.json({ error: "versionId is required for rollback." }, { status: 400 });
+      }
+      const comment = String(body.comment ?? "").trim();
+      const record = await rollbackQuizVersion({
+        quizId: canonicalQuizId,
+        versionId,
+        identity,
+        comment: comment || undefined,
+      });
+      await invalidateQuizCache();
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "comment") {
+      const permissionError = requireLifecycleRole(guard.identity, "editor");
+      if (permissionError) return permissionError;
+      const comment = String(body.comment ?? "").trim();
+      if (!comment) {
+        return NextResponse.json({ error: "comment is required." }, { status: 400 });
+      }
+      const record = await addQuizReviewComment({
+        quizId: canonicalQuizId,
+        identity,
+        message: comment,
+      });
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "flag") {
+      const permissionError = requireLifecycleRole(guard.identity, "editor");
+      if (permissionError) return permissionError;
+      const reason = String(body.reason ?? "").trim();
+      if (!reason) {
+        return NextResponse.json({ error: "reason is required." }, { status: 400 });
+      }
+      const record = await flagQuiz({
+        quizId: canonicalQuizId,
+        identity,
+        reason,
+      });
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    if (action === "resolve_flag") {
+      const permissionError = requireLifecycleRole(guard.identity, "admin");
+      if (permissionError) return permissionError;
+      const flagId = String(body.flagId ?? "").trim();
+      if (!flagId) {
+        return NextResponse.json({ error: "flagId is required." }, { status: 400 });
+      }
+      const note = String(body.comment ?? "").trim();
+      const record = await resolveQuizFlag({
+        quizId: canonicalQuizId,
+        flagId,
+        identity,
+        note: note || undefined,
+      });
+      return NextResponse.json({ ok: true, lifecycle: record });
+    }
+
+    return NextResponse.json({ error: "Unsupported lifecycle action." }, { status: 400 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Lifecycle action failed.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
 }

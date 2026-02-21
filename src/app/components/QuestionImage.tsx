@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { type ReactNode, useState } from "react";
 
 type QuestionImageProps = {
@@ -59,15 +60,20 @@ export default function QuestionImage({
   }
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      className={className}
-      loading="lazy"
-      onError={() => {
-        if (!src) return;
-        setErrorMap((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
-      }}
-    />
+    <div className={["relative overflow-hidden", className].join(" ")}>
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        loading="lazy"
+        quality={75}
+        sizes="(max-width: 768px) 50vw, 128px"
+        className="object-cover"
+        onError={() => {
+          if (!src) return;
+          setErrorMap((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+        }}
+      />
+    </div>
   );
 }

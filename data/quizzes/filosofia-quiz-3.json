@@ -1,0 +1,277 @@
+{
+  "id": "filosofia-quiz-3",
+  "title": "Racha Cuca - filosofia — Jogo 3",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "O que significa a palavra \"filosofia\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Amor à edudação"
+        },
+        {
+          "id": "B",
+          "text": "Amizade à educação"
+        },
+        {
+          "id": "C",
+          "text": "Amor à pesquisa"
+        },
+        {
+          "id": "D",
+          "text": "Amizade à sabedoria"
+        },
+        {
+          "id": "E",
+          "text": "Amizade à ciência"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q2",
+      "prompt": "Qual o filósofo grego escreveu o livro \"A república\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sócrates"
+        },
+        {
+          "id": "B",
+          "text": "Galileu"
+        },
+        {
+          "id": "C",
+          "text": "Agostinho"
+        },
+        {
+          "id": "D",
+          "text": "Aristóteles"
+        },
+        {
+          "id": "E",
+          "text": "Platão"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q3",
+      "prompt": "Qual filósofo foi professor de Alexandre, o Grande?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sócrates"
+        },
+        {
+          "id": "B",
+          "text": "Aristóteles"
+        },
+        {
+          "id": "C",
+          "text": "Platão"
+        },
+        {
+          "id": "D",
+          "text": "Tomás de Aquino"
+        },
+        {
+          "id": "E",
+          "text": "Pitágoras"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual filósofo escreveu a obra \"Confissões\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Platão"
+        },
+        {
+          "id": "B",
+          "text": "Tomás de Aquino"
+        },
+        {
+          "id": "C",
+          "text": "Santo Agostinho de Hipona"
+        },
+        {
+          "id": "D",
+          "text": "Santo Ambrósio"
+        },
+        {
+          "id": "E",
+          "text": "Cícero"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual filósofo da Modernidade defendeu a tese do \"cogito ergo sum\" (penso, logo existo)?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Descartes"
+        },
+        {
+          "id": "B",
+          "text": "Kant"
+        },
+        {
+          "id": "C",
+          "text": "Hegel"
+        },
+        {
+          "id": "D",
+          "text": "Marx"
+        },
+        {
+          "id": "E",
+          "text": "Sêneca"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q6",
+      "prompt": "Qual dos filósofos abaixo não pertence ao contratualismo moderno?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Hobbes"
+        },
+        {
+          "id": "B",
+          "text": "Hegel"
+        },
+        {
+          "id": "C",
+          "text": "Locke"
+        },
+        {
+          "id": "D",
+          "text": "Kant"
+        },
+        {
+          "id": "E",
+          "text": "Rousseau"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q7",
+      "prompt": "Em que ano o filósofo Immanuel Kant publicou sua obra \"À paz perpétua\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1795"
+        },
+        {
+          "id": "B",
+          "text": "1801"
+        },
+        {
+          "id": "C",
+          "text": "1789"
+        },
+        {
+          "id": "D",
+          "text": "1804"
+        },
+        {
+          "id": "E",
+          "text": "1785"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual destes filósofos teorizou o \"direito cosmopolita\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Hegel"
+        },
+        {
+          "id": "B",
+          "text": "Nietzsche"
+        },
+        {
+          "id": "C",
+          "text": "Adorno"
+        },
+        {
+          "id": "D",
+          "text": "Kant"
+        },
+        {
+          "id": "E",
+          "text": "Leibniz"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual destes filósofos é conhecido como um dos expoentes da Ética do Discurso?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Hegel"
+        },
+        {
+          "id": "B",
+          "text": "Karl Marx"
+        },
+        {
+          "id": "C",
+          "text": "Wittgenstein"
+        },
+        {
+          "id": "D",
+          "text": "Agamben"
+        },
+        {
+          "id": "E",
+          "text": "Habermas"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q10",
+      "prompt": "Qual filósofo abaixo é autor das obras \"Uma teoria da justiça\" e \"O direito dos povos\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Karl Marx"
+        },
+        {
+          "id": "B",
+          "text": "Immanuel Kant"
+        },
+        {
+          "id": "C",
+          "text": "John Rawls"
+        },
+        {
+          "id": "D",
+          "text": "Michael Sandel"
+        },
+        {
+          "id": "E",
+          "text": "Ronald Dworkin"
+        }
+      ],
+      "correctOptionId": "C"
+    }
+  ]
+}

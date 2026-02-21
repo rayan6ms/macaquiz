@@ -1,0 +1,547 @@
+{
+  "id": "conhecimentos-gerais-quiz-2",
+  "title": "Conhecimentos gerais (Toda Matéria) — Jogo 2",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q21",
+      "prompt": "Em que ordem surgiram os modelos atômicos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Thomson, Dalton, Rutherford, Rutherford-Bohr"
+        },
+        {
+          "id": "B",
+          "text": "Rutherford-Bohr, Rutherford, Thomson, Dalton"
+        },
+        {
+          "id": "C",
+          "text": "Dalton, Rutherford-Bohr, Thomson, Rutherford"
+        },
+        {
+          "id": "D",
+          "text": "Dalton, Thomson, Rutherford-Bohr, Rutherford"
+        },
+        {
+          "id": "E",
+          "text": "Dalton, Thomson, Rutherford, Rutherford-Bohr"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q22",
+      "prompt": "Qual personagem folclórico costuma ser agradado pelos caçadores com a oferta de fumo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Caipora"
+        },
+        {
+          "id": "B",
+          "text": "Saci"
+        },
+        {
+          "id": "C",
+          "text": "Lobisomem"
+        },
+        {
+          "id": "D",
+          "text": "Boitatá"
+        },
+        {
+          "id": "E",
+          "text": "Negrinho do Pastoreio"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q23",
+      "prompt": "Em que período da pré-história o fogo foi descoberto?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Neolítico"
+        },
+        {
+          "id": "B",
+          "text": "Paleolítico"
+        },
+        {
+          "id": "C",
+          "text": "Idade dos Metais"
+        },
+        {
+          "id": "D",
+          "text": "Período da Pedra Polida"
+        },
+        {
+          "id": "E",
+          "text": "Idade Média"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q24",
+      "prompt": "Qual das alternativas abaixo apenas contêm classes de palavras?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Vogais, semivogais e consoantes"
+        },
+        {
+          "id": "B",
+          "text": "Artigo, verbo transitivo e verbo intransitivo"
+        },
+        {
+          "id": "C",
+          "text": "Fonologia, Morfologia e Sintaxe"
+        },
+        {
+          "id": "D",
+          "text": "Hiatos, ditongos e tritongos"
+        },
+        {
+          "id": "E",
+          "text": "Substantivo, verbo e preposição"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q25",
+      "prompt": "Qual a montanha mais alta do Brasil?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pico da Neblina"
+        },
+        {
+          "id": "B",
+          "text": "Pico Paraná"
+        },
+        {
+          "id": "C",
+          "text": "Monte Roraima"
+        },
+        {
+          "id": "D",
+          "text": "Pico Maior de Friburgo"
+        },
+        {
+          "id": "E",
+          "text": "Pico da Bandeira"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q26",
+      "prompt": "Qual a velocidade da luz?",
+      "options": [
+        {
+          "id": "A",
+          "text": "300 000 000 metros por segundo (m/s)"
+        },
+        {
+          "id": "B",
+          "text": "150 000 000 metros por segundo (m/s)"
+        },
+        {
+          "id": "C",
+          "text": "199 792 458 metros por segundo (m/s)"
+        },
+        {
+          "id": "D",
+          "text": "299 792 458 metros por segundo (m/s)"
+        },
+        {
+          "id": "E",
+          "text": "30 000 000 metros por segundo (m/s)"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q27",
+      "prompt": "Em qual local da Ásia o português é língua oficial?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Índia"
+        },
+        {
+          "id": "B",
+          "text": "Filipinas"
+        },
+        {
+          "id": "C",
+          "text": "Moçambique"
+        },
+        {
+          "id": "D",
+          "text": "Macau"
+        },
+        {
+          "id": "E",
+          "text": "Portugal"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q28",
+      "prompt": "“ It is six twenty\" ou \"twenty past six ”. Que horas são em inglês?",
+      "options": [
+        {
+          "id": "A",
+          "text": "12:06"
+        },
+        {
+          "id": "B",
+          "text": "6:20"
+        },
+        {
+          "id": "C",
+          "text": "2:20"
+        },
+        {
+          "id": "D",
+          "text": "6:02"
+        },
+        {
+          "id": "E",
+          "text": "12:20"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q29",
+      "prompt": "Quem é o autor de “O Príncipe”?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Maquiavel"
+        },
+        {
+          "id": "B",
+          "text": "Antoine de Saint-Exupéry"
+        },
+        {
+          "id": "C",
+          "text": "Montesquieu"
+        },
+        {
+          "id": "D",
+          "text": "Thomas Hobbes"
+        },
+        {
+          "id": "E",
+          "text": "Rousseau"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q30",
+      "prompt": "Como é a conjugação do verbo caber na 1.ª pessoa do singular do presente do indicativo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Eu caibo"
+        },
+        {
+          "id": "B",
+          "text": "Ele cabe"
+        },
+        {
+          "id": "C",
+          "text": "Que eu caiba"
+        },
+        {
+          "id": "D",
+          "text": "Eu cabo"
+        },
+        {
+          "id": "E",
+          "text": "Nenhuma das alternativas"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q31",
+      "prompt": "Quais destas construções famosas ficam nos Estados Unidos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Estátua da Liberdade, Golden Gate Bridge e Empire State Building"
+        },
+        {
+          "id": "B",
+          "text": "Estátua da Liberdade, Big Ben e The High Line"
+        },
+        {
+          "id": "C",
+          "text": "Angkor Wat, Taj Mahal e Skywalk no Grand Canyon"
+        },
+        {
+          "id": "D",
+          "text": "Lincoln Memorial, Sidney Opera House e Burj Khalifa"
+        },
+        {
+          "id": "E",
+          "text": "30 St Mary Axe, The High Line e Residencial 148 Spruce Street"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q32",
+      "prompt": "Quais destas doenças são sexualmente transmissíveis?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Aids, tricomoníase e ebola"
+        },
+        {
+          "id": "B",
+          "text": "Chikungunya, aids e herpes genital"
+        },
+        {
+          "id": "C",
+          "text": "Gonorreia, clamídia e sífilis"
+        },
+        {
+          "id": "D",
+          "text": "Botulismo, cistite e gonorreia"
+        },
+        {
+          "id": "E",
+          "text": "Hepatite B, febre tifoide e hanseníase"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q33",
+      "prompt": "Qual destes países é transcontinental?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Rússia"
+        },
+        {
+          "id": "B",
+          "text": "Filipinas"
+        },
+        {
+          "id": "C",
+          "text": "Marrocos"
+        },
+        {
+          "id": "D",
+          "text": "Groenlândia"
+        },
+        {
+          "id": "E",
+          "text": "Tanzânia"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q34",
+      "prompt": "Em qual das orações abaixo a palavra foi empregada incorretamente?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Mais uma vez, portou-se mal."
+        },
+        {
+          "id": "B",
+          "text": "É um homem mal."
+        },
+        {
+          "id": "C",
+          "text": "Esse é o mal de todos."
+        },
+        {
+          "id": "D",
+          "text": "Mal falou nele, o fulano apareceu."
+        },
+        {
+          "id": "E",
+          "text": "É um mau vendedor."
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q35",
+      "prompt": "Qual foi o recurso utilizado inicialmente pelo homem para explicar a origem das coisas?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A Filosofia"
+        },
+        {
+          "id": "B",
+          "text": "A Biologia"
+        },
+        {
+          "id": "C",
+          "text": "A Matemática"
+        },
+        {
+          "id": "D",
+          "text": "A Astronomia"
+        },
+        {
+          "id": "E",
+          "text": "A Mitologia"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q36",
+      "prompt": "Qual das alternativas menciona apenas símbolos nacionais?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Bandeira insígnia da presidência, bandeira nacional, brasão, hinos e selo"
+        },
+        {
+          "id": "B",
+          "text": "Bandeira nacional, armas nacionais, hino nacional e selo nacional"
+        },
+        {
+          "id": "C",
+          "text": "Bandeira nacional, brasão, hino nacional e hino da independência"
+        },
+        {
+          "id": "D",
+          "text": "Bandeira nacional, cores nacionais, hino nacional e hino da independência"
+        },
+        {
+          "id": "E",
+          "text": "Bandeira insígnia da presidência, brasão flora e fauna e hinos"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q37",
+      "prompt": "Quais os planetas do sistema solar?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Terra, Vênus, Saturno, Urano, Júpiter, Marte, Netuno, Mercúrio"
+        },
+        {
+          "id": "B",
+          "text": "Júpiter, Marte, Mercúrio, Netuno, Plutão, Saturno, Terra, Urano, Vênus"
+        },
+        {
+          "id": "C",
+          "text": "Vênus, Saturno, Urano, Júpiter, Marte, Netuno, Mercúrio"
+        },
+        {
+          "id": "D",
+          "text": "Júpiter, Marte, Mercúrio, Netuno, Plutão, Saturno, Sol, Terra, Urano, Vênus"
+        },
+        {
+          "id": "E",
+          "text": "Terra, Vênus, Saturno, Júpiter, Marte, Netuno, Mercúrio"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q38",
+      "prompt": "Qual era o nome de Aleijadinho?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Alexandrino Francisco Lisboa"
+        },
+        {
+          "id": "B",
+          "text": "Manuel Francisco Lisboa"
+        },
+        {
+          "id": "C",
+          "text": "Alex Francisco Lisboa"
+        },
+        {
+          "id": "D",
+          "text": "Francisco Antônio Lisboa"
+        },
+        {
+          "id": "E",
+          "text": "Antônio Francisco Lisboa"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q39",
+      "prompt": "Júpiter e Plutão são os correlatos romanos de quais deuses gregos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ares e Hermes"
+        },
+        {
+          "id": "B",
+          "text": "Cronos e Apolo"
+        },
+        {
+          "id": "C",
+          "text": "Zeus e Hades"
+        },
+        {
+          "id": "D",
+          "text": "Dionísio e Deméter"
+        },
+        {
+          "id": "E",
+          "text": "Zeus e Ares"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q40",
+      "prompt": "Qual o maior animal terrestre?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Baleia Azul"
+        },
+        {
+          "id": "B",
+          "text": "Dinossauro"
+        },
+        {
+          "id": "C",
+          "text": "Elefante africano"
+        },
+        {
+          "id": "D",
+          "text": "Tubarão Branco"
+        },
+        {
+          "id": "E",
+          "text": "Girafa"
+        }
+      ],
+      "correctOptionId": "C"
+    }
+  ]
+}

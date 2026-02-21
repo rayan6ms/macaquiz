@@ -1,0 +1,567 @@
+{
+  "id": "conhecimentos-gerais-quiz-5",
+  "title": "Conhecimentos gerais (Toda Matéria) — Jogo 5",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q81",
+      "prompt": "Qual o motivo da condenação de Luís Inácio Lula da Silva em 2018?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Recebimento de apartamento de luxo no Guarujá (SP) como propina na Operação Lava Jato"
+        },
+        {
+          "id": "B",
+          "text": "Corrupção e lavagem de dinheiro na Operação Lava Jato"
+        },
+        {
+          "id": "C",
+          "text": "Tráfico de influência internacional na Operação Janus"
+        },
+        {
+          "id": "D",
+          "text": "Obstrução da justiça na Operação Lava Jato"
+        },
+        {
+          "id": "E",
+          "text": "Formação de quadrilha na Operação Lava Jato"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q81.jpg"
+    },
+    {
+      "id": "q82",
+      "prompt": "Quais destes acontecimentos fez 20 e 30 anos em 2021?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Primavera árabe e Atentados de 11 de setembro"
+        },
+        {
+          "id": "B",
+          "text": "Fim da Guerra no Golfo e Coroação de Dom Pedro II no Brasil"
+        },
+        {
+          "id": "C",
+          "text": "Fim da Guerra no Golfo e Fim da Guerra Fria"
+        },
+        {
+          "id": "D",
+          "text": "Atentado de 11 de setembro e Fim da Guerra do Golfo"
+        },
+        {
+          "id": "E",
+          "text": "Primavera árabe e Atentados de 11 de setembro"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q82.jpg"
+    },
+    {
+      "id": "q83",
+      "prompt": "Em janeiro de 2021, o Capitólio, prédio em que se encontra o Congresso dos Estados Unidos, foi invadido por manifestantes fazendo 5 mortos. Que evento estava acontecendo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A tomada de posse de Joe Biden como presidentes dos Estados Unidos"
+        },
+        {
+          "id": "B",
+          "text": "A ratificação da vitória de Joe Biden para a presidência dos Estados Unidos"
+        },
+        {
+          "id": "C",
+          "text": "O Segundo Congresso Continental da Filadélfia"
+        },
+        {
+          "id": "D",
+          "text": "Sessão especial de homenagem a Martin Luther King Jr."
+        },
+        {
+          "id": "E",
+          "text": "A tomada de posse de Donald Trump como presidentes dos Estados Unidos"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q83.jpg"
+    },
+    {
+      "id": "q84",
+      "prompt": "Qual das alternativas traz uma das medidas do presidente Trump, anunciada em 2017, que causou polêmica?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Construção de um muro na fronteira com o Canadá"
+        },
+        {
+          "id": "B",
+          "text": "Cessação de Acordo de Comércio Livre (ACL) entre os Estados Unidos e Israel"
+        },
+        {
+          "id": "C",
+          "text": "Saída do Acordo de Paris"
+        },
+        {
+          "id": "D",
+          "text": "Saída da OTAN - Organização do Tratado do Atlântico Norte"
+        },
+        {
+          "id": "E",
+          "text": "Reconciliação dos EUA com Cuba"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q84.jpg"
+    },
+    {
+      "id": "q85",
+      "prompt": "O que é Pix?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Meio de pagamento instantâneo criado pelo Banco Central do Brasil"
+        },
+        {
+          "id": "B",
+          "text": "Plano de investimento de baixo risco do Banco do Brasil"
+        },
+        {
+          "id": "C",
+          "text": "Conjunto de formas de pagamento realizados por subadquirentes"
+        },
+        {
+          "id": "D",
+          "text": "Forma de pagamento online"
+        },
+        {
+          "id": "E",
+          "text": "Produtos de investimento financeiro criados pelo Banco Central do Brasil"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q85.jpg"
+    },
+    {
+      "id": "q86",
+      "prompt": "Que país tem realizado testes nucleares e, em 2017, ameaçou principalmente os Estados Unidos da América?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Síria"
+        },
+        {
+          "id": "B",
+          "text": "Israel"
+        },
+        {
+          "id": "C",
+          "text": "China"
+        },
+        {
+          "id": "D",
+          "text": "Paquistão"
+        },
+        {
+          "id": "E",
+          "text": "Coreia do Norte"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q86.jpg"
+    },
+    {
+      "id": "q87",
+      "prompt": "O que é Brexit?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Saída do Reino Unido da Zona Euro"
+        },
+        {
+          "id": "B",
+          "text": "Saída do Reino Unido da União Europeia"
+        },
+        {
+          "id": "C",
+          "text": "Saída da Inglaterra do Reino Unido"
+        },
+        {
+          "id": "D",
+          "text": "Fim da monarquia no Reino Unido"
+        },
+        {
+          "id": "E",
+          "text": "Mudança do sistema de governo no Reino Unido"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q87.jpg"
+    },
+    {
+      "id": "q88",
+      "prompt": "Sobre a personagem Mafalda, do cartunista argentino Quino (falecido em 2020), é correto afirmar.",
+      "options": [
+        {
+          "id": "A",
+          "text": "Foi criada para uma campanha de alfabetização argentina na década de 60"
+        },
+        {
+          "id": "B",
+          "text": "As tirinhas de Mafalda foram traduzidas apenas para português e inglês"
+        },
+        {
+          "id": "C",
+          "text": "Sua criação foi inspirada na filha de Quino"
+        },
+        {
+          "id": "D",
+          "text": "Seu maior desejo era ser igual à sua mãe"
+        },
+        {
+          "id": "E",
+          "text": "Foi criada para fazer publicidades de eletrodomésticos"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q88.jpg"
+    },
+    {
+      "id": "q89",
+      "prompt": "O que é o Acordo de Paris?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Acordo internacional que trata da restrição de imigrantes em Paris"
+        },
+        {
+          "id": "B",
+          "text": "Acordo internacional que trata da proteção da França dos atentados terroristas"
+        },
+        {
+          "id": "C",
+          "text": "Acordo internacional que trata do Desenvolvimento Sustentável"
+        },
+        {
+          "id": "D",
+          "text": "Acordo internacional que trata da poluição radioativa"
+        },
+        {
+          "id": "E",
+          "text": "Acordo internacional que trata do aquecimento global"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q89.jpg"
+    },
+    {
+      "id": "q90",
+      "prompt": "O discurso de Jair Bolsonaro na Assembleia Geral da ONU em setembro de 2021 foi alvo de críticas. Quais dos temas abaixo estavam nesse discurso?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Direitos humanos e desenvolvimento social"
+        },
+        {
+          "id": "B",
+          "text": "Proteção ambiental e atentados terroristas"
+        },
+        {
+          "id": "C",
+          "text": "Proteção ambiental e missões de paz"
+        },
+        {
+          "id": "D",
+          "text": "Crise financeira internacional e desenvolvimento social"
+        },
+        {
+          "id": "E",
+          "text": "Pandemia e proteção ambiental"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q90.jpg"
+    },
+    {
+      "id": "q91",
+      "prompt": "Durante quantos anos Fidel Castro, um dos governantes que esteve mais tempo no poder, esteve à frente de Cuba?",
+      "options": [
+        {
+          "id": "A",
+          "text": "39 anos"
+        },
+        {
+          "id": "B",
+          "text": "32 anos"
+        },
+        {
+          "id": "C",
+          "text": "40 anos"
+        },
+        {
+          "id": "D",
+          "text": "49 anos"
+        },
+        {
+          "id": "E",
+          "text": "46 anos"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q91.jpg"
+    },
+    {
+      "id": "q92",
+      "prompt": "Qual a função da ONU?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Zelar pela cultura em todas as nações"
+        },
+        {
+          "id": "B",
+          "text": "Unir as nações com o objetivo de manter a paz e a segurança mundial"
+        },
+        {
+          "id": "C",
+          "text": "Financiar países em desenvolvimento"
+        },
+        {
+          "id": "D",
+          "text": "Regular o funcionamento do sistema financeiro a nível internacional"
+        },
+        {
+          "id": "E",
+          "text": "Gerenciar acordos de comércio entre os países"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q92.jpg"
+    },
+    {
+      "id": "q93",
+      "prompt": "Eva Braun era o nome da esposa de qual dessas personalidades conhecidas pela sua crueldade?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Vladimir Lenin"
+        },
+        {
+          "id": "B",
+          "text": "Benito Mussolini"
+        },
+        {
+          "id": "C",
+          "text": "Josef Stalin"
+        },
+        {
+          "id": "D",
+          "text": "Augusto Pinochet"
+        },
+        {
+          "id": "E",
+          "text": "Adolf Hitler"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q93.jpg"
+    },
+    {
+      "id": "q94",
+      "prompt": "Em que governo brasileiro foi sancionada a lei das cotas para o ensino superior?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Governo de Dilma Rousseff"
+        },
+        {
+          "id": "B",
+          "text": "Governo de José Sarney"
+        },
+        {
+          "id": "C",
+          "text": "Governo de Fernando Henrique"
+        },
+        {
+          "id": "D",
+          "text": "Governo de Tancredo Neves"
+        },
+        {
+          "id": "E",
+          "text": "Governo de Luís Inácio Lula da Silva"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q94.jpg"
+    },
+    {
+      "id": "q95",
+      "prompt": "Chernobyl e Césio-137 fazem parte dos maiores acidentes nucleares da história. Em que países aconteceram?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Rússia e Espanha"
+        },
+        {
+          "id": "B",
+          "text": "Ucrânia e Brasil"
+        },
+        {
+          "id": "C",
+          "text": "Estados Unidos e Ucrânia"
+        },
+        {
+          "id": "D",
+          "text": "Japão e Brasil"
+        },
+        {
+          "id": "E",
+          "text": "Taiwan e Alemanha"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q95.jpg"
+    },
+    {
+      "id": "q96",
+      "prompt": "Como morreu Saddam Hussein?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Vítima de câncer"
+        },
+        {
+          "id": "B",
+          "text": "Suicídio"
+        },
+        {
+          "id": "C",
+          "text": "Ataque cardíaco"
+        },
+        {
+          "id": "D",
+          "text": "Enforcado"
+        },
+        {
+          "id": "E",
+          "text": "Decapitado"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q96.jpg"
+    },
+    {
+      "id": "q97",
+      "prompt": "Países Baixos, Mianmar e Irã são países que mudaram de nomes. Antes eram chamados respectivamente de:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Holanda, Ceilão e Pérsia"
+        },
+        {
+          "id": "B",
+          "text": "Birmânia, Pérsia e Holanda"
+        },
+        {
+          "id": "C",
+          "text": "Holanda, Birmânia e Pérsia"
+        },
+        {
+          "id": "D",
+          "text": "Suazilândia, Birmânia e Pérsia"
+        },
+        {
+          "id": "E",
+          "text": "Holanda, Birmânia e Sião"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q97.jpg"
+    },
+    {
+      "id": "q98",
+      "prompt": "Qual das alternativas contém apenas invenções criadas no Brasil?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Urna eletrônica, soro antiofídico (antídoto contra picada veneno das cobras) e chuveiro elétrico"
+        },
+        {
+          "id": "B",
+          "text": "Lâmpada elétrica, chuveiro elétrico e internet"
+        },
+        {
+          "id": "C",
+          "text": "Telefone, internet e urna eletrónica"
+        },
+        {
+          "id": "D",
+          "text": "Facebook, automóvel e paraquedas"
+        },
+        {
+          "id": "E",
+          "text": "Urna eletrônica, soro antiofídico (antídoto contra picada veneno das cobras) e paraquedas"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q98.jpg"
+    },
+    {
+      "id": "q99",
+      "prompt": "Como forma de resistir às tradições do Halloween, qual a data comemorativa foi instituída no Brasil para ser celebrada no dia 31 de outubro?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Dia das bruxas"
+        },
+        {
+          "id": "B",
+          "text": "Dia do folclore"
+        },
+        {
+          "id": "C",
+          "text": "Dia da poupança"
+        },
+        {
+          "id": "D",
+          "text": "Dia da música popular brasileira"
+        },
+        {
+          "id": "E",
+          "text": "Dia do Saci"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q99.jpg"
+    },
+    {
+      "id": "q100",
+      "prompt": "Em que país se localizava Auschwitz, o maior campo de concentração nazi?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Alemanha"
+        },
+        {
+          "id": "B",
+          "text": "Polônia"
+        },
+        {
+          "id": "C",
+          "text": "Estados Unidos"
+        },
+        {
+          "id": "D",
+          "text": "Áustria"
+        },
+        {
+          "id": "E",
+          "text": "Japão"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-5/q100.jpg"
+    }
+  ]
+}

@@ -1,0 +1,287 @@
+{
+  "id": "conhecimentos-gerais-quiz-11",
+  "title": "Conhecimentos gerais (Toda Matéria) — Jogo 5",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Que capital asiática tem uma Cidade Imperial e uma Cidade Proibida?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Nova Delhi"
+        },
+        {
+          "id": "B",
+          "text": "Pequim"
+        },
+        {
+          "id": "C",
+          "text": "Tóquio"
+        },
+        {
+          "id": "D",
+          "text": "Cingapura"
+        },
+        {
+          "id": "E",
+          "text": "Seul"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Que autor da antiguidade clássica escreveu As Bacantes ?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Homero"
+        },
+        {
+          "id": "B",
+          "text": "Sófocles"
+        },
+        {
+          "id": "C",
+          "text": "Ésquilo"
+        },
+        {
+          "id": "D",
+          "text": "Plutarco"
+        },
+        {
+          "id": "E",
+          "text": "Eurípides"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Que país foi dividido em 1949?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Bélgica"
+        },
+        {
+          "id": "B",
+          "text": "Alemanha"
+        },
+        {
+          "id": "C",
+          "text": "Polônia"
+        },
+        {
+          "id": "D",
+          "text": "Áustria"
+        },
+        {
+          "id": "E",
+          "text": "Dinamarca"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Que povo foi o primeiro a utilizar a bússola?",
+      "options": [
+        {
+          "id": "A",
+          "text": "gregos"
+        },
+        {
+          "id": "B",
+          "text": "romanos"
+        },
+        {
+          "id": "C",
+          "text": "chineses"
+        },
+        {
+          "id": "D",
+          "text": "mesopotâmicos"
+        },
+        {
+          "id": "E",
+          "text": "egípcios"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Segundo Pitágoras, a que é igual A2 + B2?",
+      "options": [
+        {
+          "id": "A",
+          "text": "AB"
+        },
+        {
+          "id": "B",
+          "text": "B3"
+        },
+        {
+          "id": "C",
+          "text": "B4"
+        },
+        {
+          "id": "D",
+          "text": "C2"
+        },
+        {
+          "id": "E",
+          "text": "C4"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Qual era o deus romano do amor?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Eros"
+        },
+        {
+          "id": "B",
+          "text": "Apolo"
+        },
+        {
+          "id": "C",
+          "text": "Baco"
+        },
+        {
+          "id": "D",
+          "text": "Cupido"
+        },
+        {
+          "id": "E",
+          "text": "Júpiter"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Que personagem da mitologia grega era metade homem metade cavalo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Centauro"
+        },
+        {
+          "id": "B",
+          "text": "Sátiro"
+        },
+        {
+          "id": "C",
+          "text": "Górgona"
+        },
+        {
+          "id": "D",
+          "text": "Gigante"
+        },
+        {
+          "id": "E",
+          "text": "Tártaro"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Segundo que meridiano acertamos os nossos relógios?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Meridiano Central"
+        },
+        {
+          "id": "B",
+          "text": "Meridiano do Equador"
+        },
+        {
+          "id": "C",
+          "text": "Meridiano de Greenwich"
+        },
+        {
+          "id": "D",
+          "text": "Meridiano da Terra"
+        },
+        {
+          "id": "E",
+          "text": "Meridiano Internacional"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Como se chama o passarinho amarelo amigo de Snoopy?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Bobby"
+        },
+        {
+          "id": "B",
+          "text": "Daffy"
+        },
+        {
+          "id": "C",
+          "text": "Woodstock"
+        },
+        {
+          "id": "D",
+          "text": "Magoo"
+        },
+        {
+          "id": "E",
+          "text": "Wile"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Que número se repete 3 vezes quando se menciona a altura em metros, do Monte Everest?",
+      "options": [
+        {
+          "id": "A",
+          "text": "o 4"
+        },
+        {
+          "id": "B",
+          "text": "o 5"
+        },
+        {
+          "id": "C",
+          "text": "o 6"
+        },
+        {
+          "id": "D",
+          "text": "o 7"
+        },
+        {
+          "id": "E",
+          "text": "o 8"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-11/q10.jpg"
+    }
+  ]
+}

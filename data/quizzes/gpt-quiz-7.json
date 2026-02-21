@@ -1,0 +1,247 @@
+{
+  "id": "gpt-quiz-7",
+  "title": "GPT (deficiently curated) — Jogo 7",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Qual país tem a maior fronteira terrestre com o Brasil?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Venezuela"
+        },
+        {
+          "id": "B",
+          "text": "Colômbia"
+        },
+        {
+          "id": "C",
+          "text": "Bolívia"
+        },
+        {
+          "id": "D",
+          "text": "Peru"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-7/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Em música, “andamento” se refere principalmente a:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Afinação da orquestra"
+        },
+        {
+          "id": "B",
+          "text": "Quantidade de instrumentos na música"
+        },
+        {
+          "id": "C",
+          "text": "Velocidade/tempo da execução"
+        },
+        {
+          "id": "D",
+          "text": "Timbre do instrumento"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-7/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Qual gás é mais associado às emissões humanas que intensificam o efeito estufa?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Metano (CH₄)"
+        },
+        {
+          "id": "B",
+          "text": "Vapor d’água"
+        },
+        {
+          "id": "C",
+          "text": "Dióxido de carbono (CO₂)"
+        },
+        {
+          "id": "D",
+          "text": "Ozônio (O₃)"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-7/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "O termo “Renascimento” está mais ligado a:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Revalorização de artes e ideias clássicas"
+        },
+        {
+          "id": "B",
+          "text": "Expansão do feudalismo"
+        },
+        {
+          "id": "C",
+          "text": "Nascimento das cidades industriais"
+        },
+        {
+          "id": "D",
+          "text": "Início da agricultura"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-7/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual palavra também é paroxítona, como “tórax”?",
+      "options": [
+        {
+          "id": "A",
+          "text": "público"
+        },
+        {
+          "id": "B",
+          "text": "café"
+        },
+        {
+          "id": "C",
+          "text": "fênix"
+        },
+        {
+          "id": "D",
+          "text": "vírus"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-7/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "O que é “umami”?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Um gosto associado ao sabor “saboroso”"
+        },
+        {
+          "id": "B",
+          "text": "Um método de cozimento lento"
+        },
+        {
+          "id": "C",
+          "text": "Um aroma cítrico"
+        },
+        {
+          "id": "D",
+          "text": "Um tipo de pimenta ardida"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-7/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Qual país tem território na Europa e na Ásia e é dividido pelo Estreito de Bósforo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Geórgia"
+        },
+        {
+          "id": "B",
+          "text": "Turquia"
+        },
+        {
+          "id": "C",
+          "text": "Cazaquistão"
+        },
+        {
+          "id": "D",
+          "text": "Rússia"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-7/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual é o principal motivo de os astronautas “flutuarem” em órbita?",
+      "options": [
+        {
+          "id": "A",
+          "text": "O oxigênio do traje empurra o corpo para cima"
+        },
+        {
+          "id": "B",
+          "text": "Eles estão em queda livre ao redor da Terra"
+        },
+        {
+          "id": "C",
+          "text": "A gravidade deixa de existir acima das nuvens"
+        },
+        {
+          "id": "D",
+          "text": "O campo magnético anula o peso"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-7/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Por que links encurtados podem ser arriscados?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Porque desativam o antivírus do navegador"
+        },
+        {
+          "id": "B",
+          "text": "Porque impedem abrir em celular"
+        },
+        {
+          "id": "C",
+          "text": "Porque ocultam o destino real"
+        },
+        {
+          "id": "D",
+          "text": "Porque consomem mais dados móveis automaticamente"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-7/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Qual movimento literário brasileiro é mais associado à ruptura formal e ao marco de 1922?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Barroco"
+        },
+        {
+          "id": "B",
+          "text": "Romantismo"
+        },
+        {
+          "id": "C",
+          "text": "Modernismo"
+        },
+        {
+          "id": "D",
+          "text": "Arcadismo"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-7/q10.jpg"
+    }
+  ]
+}

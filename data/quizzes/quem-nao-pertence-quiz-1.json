@@ -1,0 +1,412 @@
+{
+  "id": "quem-nao-pertence-quiz-1",
+  "title": "Racha Cuca - Quem Não Pertence — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pinguim"
+        },
+        {
+          "id": "B",
+          "text": "Coringa"
+        },
+        {
+          "id": "C",
+          "text": "Charada"
+        },
+        {
+          "id": "D",
+          "text": "Lex Luthor"
+        },
+        {
+          "id": "E",
+          "text": "Mulher-Gato"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q2",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Arara"
+        },
+        {
+          "id": "B",
+          "text": "Garça"
+        },
+        {
+          "id": "C",
+          "text": "Onça-pintada"
+        },
+        {
+          "id": "D",
+          "text": "Garoupa"
+        },
+        {
+          "id": "E",
+          "text": "Tamanduá-bandeira"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q3",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Nelson"
+        },
+        {
+          "id": "B",
+          "text": "Ayrton"
+        },
+        {
+          "id": "C",
+          "text": "Marcos"
+        },
+        {
+          "id": "D",
+          "text": "Felipe"
+        },
+        {
+          "id": "E",
+          "text": "Emerson"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q4",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Arábia Saudita"
+        },
+        {
+          "id": "B",
+          "text": "Egito"
+        },
+        {
+          "id": "C",
+          "text": "Tunísia"
+        },
+        {
+          "id": "D",
+          "text": "Marrocos"
+        },
+        {
+          "id": "E",
+          "text": "Angola"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q5",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Piratas do Caribe"
+        },
+        {
+          "id": "B",
+          "text": "Presságio"
+        },
+        {
+          "id": "C",
+          "text": "Alice no País das Maravilhas"
+        },
+        {
+          "id": "D",
+          "text": "Inimigos Públicos"
+        },
+        {
+          "id": "E",
+          "text": "O Último Portal"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q6",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Manny"
+        },
+        {
+          "id": "B",
+          "text": "Diego"
+        },
+        {
+          "id": "C",
+          "text": "Ellie"
+        },
+        {
+          "id": "D",
+          "text": "Sid"
+        },
+        {
+          "id": "E",
+          "text": "Sullivan"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q7",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Valdir Peres"
+        },
+        {
+          "id": "B",
+          "text": "Gilmar"
+        },
+        {
+          "id": "C",
+          "text": "Taffarel"
+        },
+        {
+          "id": "D",
+          "text": "Marcos"
+        },
+        {
+          "id": "E",
+          "text": "Félix"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q8",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Oslo"
+        },
+        {
+          "id": "B",
+          "text": "Bruxelas"
+        },
+        {
+          "id": "C",
+          "text": "Barcelona"
+        },
+        {
+          "id": "D",
+          "text": "Sófia"
+        },
+        {
+          "id": "E",
+          "text": "Bucareste"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q9",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "São Caetano"
+        },
+        {
+          "id": "B",
+          "text": "Bragantino"
+        },
+        {
+          "id": "C",
+          "text": "Ituano"
+        },
+        {
+          "id": "D",
+          "text": "Ponte Preta"
+        },
+        {
+          "id": "E",
+          "text": "Internacional de Limeira"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q10",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "João Batista Figueiredo"
+        },
+        {
+          "id": "B",
+          "text": "Ulysses Guimarães"
+        },
+        {
+          "id": "C",
+          "text": "Ernesto Geisel"
+        },
+        {
+          "id": "D",
+          "text": "Fernando Collor de Mello"
+        },
+        {
+          "id": "E",
+          "text": "José Sarney"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q11",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Freddie Mercury"
+        },
+        {
+          "id": "B",
+          "text": "Paul McCartney"
+        },
+        {
+          "id": "C",
+          "text": "John Lennon"
+        },
+        {
+          "id": "D",
+          "text": "George Harrison"
+        },
+        {
+          "id": "E",
+          "text": "Ringo Starr"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q12",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Rádio"
+        },
+        {
+          "id": "B",
+          "text": "Tireoide"
+        },
+        {
+          "id": "C",
+          "text": "Esterno"
+        },
+        {
+          "id": "D",
+          "text": "Tarso"
+        },
+        {
+          "id": "E",
+          "text": "Carpo"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q13",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Tartaruga"
+        },
+        {
+          "id": "B",
+          "text": "Jacaré"
+        },
+        {
+          "id": "C",
+          "text": "Sapo"
+        },
+        {
+          "id": "D",
+          "text": "Cobra"
+        },
+        {
+          "id": "E",
+          "text": "Lagarto"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q14",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Madeira"
+        },
+        {
+          "id": "B",
+          "text": "Negro"
+        },
+        {
+          "id": "C",
+          "text": "Solimões"
+        },
+        {
+          "id": "D",
+          "text": "Purus"
+        },
+        {
+          "id": "E",
+          "text": "São Francisco"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q15",
+      "prompt": "Todas as alternativas abaixo têm algo em comum, exceto uma. Qual alternativa não pertence a esse grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Celebridade"
+        },
+        {
+          "id": "B",
+          "text": "Esperança"
+        },
+        {
+          "id": "C",
+          "text": "Recomeço"
+        },
+        {
+          "id": "D",
+          "text": "América"
+        },
+        {
+          "id": "E",
+          "text": "A Favorita"
+        }
+      ],
+      "correctOptionId": "C"
+    }
+  ]
+}

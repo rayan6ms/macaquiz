@@ -1,0 +1,252 @@
+{
+  "id": "lugares-quiz-2",
+  "title": "Racha Cuca - lugares — Jogo 2",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Quais são as 7 maravilhas do mundo moderno?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Necrópole de Gizé, Acrópole de Atenas, Angkor Wat, Taj Mahal, Castelo de Neuschwanstein, Estátua da Liberdade, Catedral de São Basílio"
+        },
+        {
+          "id": "B",
+          "text": "Pirâmides de Gizé, Praça Vermelha, Torre Eiffel, Tombuctu, Sydney Opera House, Stonehenge, Coliseu de Roma."
+        },
+        {
+          "id": "C",
+          "text": "Coliseu, Necrópole de Gizé, Grande Muralha da China, Pirâmide de Kukulcán, Machu Picchu, Cristo Redentor, Taj Mahal."
+        },
+        {
+          "id": "D",
+          "text": "Acrópole de Atenas, Canal do Panamá, Serengeti, Diques de Marés, Grand Canyon, Galápagos, Monte Everest."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q2",
+      "prompt": "Em que ano foi construida a Grande Muralha da China ?",
+      "options": [
+        {
+          "id": "A",
+          "text": "789 d.C"
+        },
+        {
+          "id": "B",
+          "text": "458 a.C"
+        },
+        {
+          "id": "C",
+          "text": "2 a.C"
+        },
+        {
+          "id": "D",
+          "text": "8 d.C"
+        },
+        {
+          "id": "E",
+          "text": "221 a.C"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q3",
+      "prompt": "Qual foi o principal motivo da destruição da metade do Coliseu de Roma ?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Terremotos"
+        },
+        {
+          "id": "B",
+          "text": "Por ordem do imperador"
+        },
+        {
+          "id": "C",
+          "text": "Um monstro"
+        },
+        {
+          "id": "D",
+          "text": "Meteoros"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q4",
+      "prompt": "O rosto da estátua foi criada pelo escultor romeno Gheorghe Leonida, que nasceu em Galati, na Romênia, em 1893. Essa afirmação é verdadeira ou falsa?",
+      "options": [
+        {
+          "id": "A",
+          "text": "V"
+        },
+        {
+          "id": "B",
+          "text": "F"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual é a maior mentira contada sobre a Grande Muralha da China ?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Existem ossos em sua estrutura"
+        },
+        {
+          "id": "B",
+          "text": "Quem se atirar de cima dela não morre pois a mesma é sagrada"
+        },
+        {
+          "id": "C",
+          "text": "Ela pode ser vista do espaço"
+        },
+        {
+          "id": "D",
+          "text": "O imperador que teve a ideia de construi-lá era homossexual"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q6",
+      "prompt": "O que ficava localizada entre as patas dianteiras da Esfinge, na Necrópole de Gizé?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Uma igreja"
+        },
+        {
+          "id": "B",
+          "text": "Uma capela"
+        },
+        {
+          "id": "C",
+          "text": "Uma biblioteca"
+        },
+        {
+          "id": "D",
+          "text": "Um hospital"
+        },
+        {
+          "id": "E",
+          "text": "Um cemitério"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q7",
+      "prompt": "Petra foi utilizado como cenário para os filmes Indiana Jones e a Última Cruzada, Transformers 2 e Mortal Kombat: A Aniquilição. Verdadeiro ou falso?",
+      "options": [
+        {
+          "id": "A",
+          "text": "V"
+        },
+        {
+          "id": "B",
+          "text": "F"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q8",
+      "prompt": "Machu Picchu fica situada em que localidade ?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Buenos Aires, Argentina"
+        },
+        {
+          "id": "B",
+          "text": "Belém, Brasil"
+        },
+        {
+          "id": "C",
+          "text": "Cusco, Peru"
+        },
+        {
+          "id": "D",
+          "text": "null"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q9",
+      "prompt": "O Templo de Kukulcán foi criado por qual povo ?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Portugueses"
+        },
+        {
+          "id": "B",
+          "text": "Maias itzáes"
+        },
+        {
+          "id": "C",
+          "text": "Incas"
+        },
+        {
+          "id": "D",
+          "text": "null"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q10",
+      "prompt": "O imperador Shah Jahan mandou construir um monumento em memória a quem?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sua filha"
+        },
+        {
+          "id": "B",
+          "text": "Sua cadela"
+        },
+        {
+          "id": "C",
+          "text": "Sua mulher"
+        },
+        {
+          "id": "D",
+          "text": "Sua mãe"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q11",
+      "prompt": "Em que ano o Cristo Redentor foi construído?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1931"
+        },
+        {
+          "id": "B",
+          "text": "1857"
+        },
+        {
+          "id": "C",
+          "text": "1587"
+        },
+        {
+          "id": "D",
+          "text": "null"
+        }
+      ],
+      "correctOptionId": "A"
+    }
+  ]
+}

@@ -1,0 +1,287 @@
+{
+  "id": "universo-quiz-4",
+  "title": "Racha Cuca - universo — Jogo 4",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Qual planeta do nosso Sistema Solar é conhecido como a \"Estrela d'Alva\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Vênus"
+        },
+        {
+          "id": "B",
+          "text": "Mercúrio"
+        },
+        {
+          "id": "C",
+          "text": "Urano"
+        },
+        {
+          "id": "D",
+          "text": "Netuno"
+        },
+        {
+          "id": "E",
+          "text": "Saturno"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-4/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Como é chamado o corpo celeste, decorrente de uma explosão de uma supernova, com um intenso campo magnético?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Estrela de nêutrons"
+        },
+        {
+          "id": "B",
+          "text": "Magnetar"
+        },
+        {
+          "id": "C",
+          "text": "Anã branca"
+        },
+        {
+          "id": "D",
+          "text": "Buraco negro"
+        },
+        {
+          "id": "E",
+          "text": "Anã marrom"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/universo-quiz-4/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Qual o nome das duas estrelas mais brilhantes da constelação de Gêmeos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Sírius e Aldebarã"
+        },
+        {
+          "id": "B",
+          "text": "Saiph e Bellatrix"
+        },
+        {
+          "id": "C",
+          "text": "Prócion e Altair"
+        },
+        {
+          "id": "D",
+          "text": "Póllux e Castor"
+        },
+        {
+          "id": "E",
+          "text": "Antares e Arcturus"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/universo-quiz-4/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual o nome do centro de um buraco negro, de onde a luz é incapaz de sair?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Disco de acreção"
+        },
+        {
+          "id": "B",
+          "text": "Horizonte de eventos"
+        },
+        {
+          "id": "C",
+          "text": "Singularidade"
+        },
+        {
+          "id": "D",
+          "text": "Centro gravitacional"
+        },
+        {
+          "id": "E",
+          "text": "Espaço-tempo"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/universo-quiz-4/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual o planetóide mais próximo do planeta Terra?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Plutão"
+        },
+        {
+          "id": "B",
+          "text": "Sedna"
+        },
+        {
+          "id": "C",
+          "text": "Éris"
+        },
+        {
+          "id": "D",
+          "text": "Hauméia"
+        },
+        {
+          "id": "E",
+          "text": "Ceres"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/universo-quiz-4/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Como se chama o corpo celeste que, se tivesse um pouco mais de massa, se transformaria em uma estrela?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Anã verde"
+        },
+        {
+          "id": "B",
+          "text": "Anã marrom"
+        },
+        {
+          "id": "C",
+          "text": "Anã cinza"
+        },
+        {
+          "id": "D",
+          "text": "Anã vermelha"
+        },
+        {
+          "id": "E",
+          "text": "Anã branca"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/universo-quiz-4/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "As estrelas mais quentes do universo têm a coloração...",
+      "options": [
+        {
+          "id": "A",
+          "text": "Azul"
+        },
+        {
+          "id": "B",
+          "text": "Branca"
+        },
+        {
+          "id": "C",
+          "text": "Laranjada"
+        },
+        {
+          "id": "D",
+          "text": "Vermelha"
+        },
+        {
+          "id": "E",
+          "text": "Verde"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-4/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual é o nome do buraco negro mais próximo do planeta Terra?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Gaia BH1"
+        },
+        {
+          "id": "B",
+          "text": "Cygnus X-1"
+        },
+        {
+          "id": "C",
+          "text": "Gaia BH2"
+        },
+        {
+          "id": "D",
+          "text": "Sagittarius A*"
+        },
+        {
+          "id": "E",
+          "text": "V616 Monocerotis (A0620-00)"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-4/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual é o nome da famosa foto do telescópio Hubble que conta com milhares de galáxias em sua imagem?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Campo Profundo de Hubble"
+        },
+        {
+          "id": "B",
+          "text": "Campo Profundo do Sul (HDF-S)"
+        },
+        {
+          "id": "C",
+          "text": "Campo Extremamente Profundo do Hubble (XDF)"
+        },
+        {
+          "id": "D",
+          "text": "Campo Profundo do Chandra"
+        },
+        {
+          "id": "E",
+          "text": "Campo Ultra Profundo de Hubble"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/universo-quiz-4/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Objeto astronômico muito energético, associado a um núcleo galáctico ativo alimentado por um buraco negro.",
+      "options": [
+        {
+          "id": "A",
+          "text": "Quasar"
+        },
+        {
+          "id": "B",
+          "text": "Pulsar"
+        },
+        {
+          "id": "C",
+          "text": "Supernova"
+        },
+        {
+          "id": "D",
+          "text": "Nebulosa planetária"
+        },
+        {
+          "id": "E",
+          "text": "Aglomerado globular"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-4/q10.jpg"
+    }
+  ]
+}

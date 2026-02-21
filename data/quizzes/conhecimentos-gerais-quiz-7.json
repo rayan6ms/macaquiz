@@ -1,0 +1,287 @@
+{
+  "id": "conhecimentos-gerais-quiz-7",
+  "title": "Conhecimentos gerais (Toda Matéria) — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Quantos planetas Terra cabem dentro do Sol?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Um milhão"
+        },
+        {
+          "id": "B",
+          "text": "Cem"
+        },
+        {
+          "id": "C",
+          "text": "Seiscentos"
+        },
+        {
+          "id": "D",
+          "text": "Cento e cinquenta"
+        },
+        {
+          "id": "E",
+          "text": "Dois milhões"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Em que lugar vivem mais cangurus do que pessoas?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Indonésia"
+        },
+        {
+          "id": "B",
+          "text": "Nova Zelândia"
+        },
+        {
+          "id": "C",
+          "text": "Austrália"
+        },
+        {
+          "id": "D",
+          "text": "Papua-Nova Guiné"
+        },
+        {
+          "id": "E",
+          "text": "África do Sul"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Quantos olhos a maior parte das aranhas têm?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Dois"
+        },
+        {
+          "id": "B",
+          "text": "Quatro"
+        },
+        {
+          "id": "C",
+          "text": "Quatro pares"
+        },
+        {
+          "id": "D",
+          "text": "Seis"
+        },
+        {
+          "id": "E",
+          "text": "Um"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "O que mede a Escala Mercalli?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A intensidade dos ventos"
+        },
+        {
+          "id": "B",
+          "text": "A intensidade sísmica de acordo com os danos provocados"
+        },
+        {
+          "id": "C",
+          "text": "A resistência dos minerais"
+        },
+        {
+          "id": "D",
+          "text": "A magnitude de um terremoto"
+        },
+        {
+          "id": "E",
+          "text": "A eletronegatividade"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual das alternativas contém apenas nomes de rios?",
+      "options": [
+        {
+          "id": "A",
+          "text": "São Francisco, Douro, Antártico"
+        },
+        {
+          "id": "B",
+          "text": "Nilo, Amazonas, Mississipi"
+        },
+        {
+          "id": "C",
+          "text": "Cáspio, Vermelho, Reno"
+        },
+        {
+          "id": "D",
+          "text": "Tocantins, Bering, Ganges"
+        },
+        {
+          "id": "E",
+          "text": "Danúbio, Jordão, Morto"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Quanto mede uma girafa?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Entre 4,8 e 5,5 metros"
+        },
+        {
+          "id": "B",
+          "text": "2 metros"
+        },
+        {
+          "id": "C",
+          "text": "Entre 5 e 6 metros"
+        },
+        {
+          "id": "D",
+          "text": "2,5 metros"
+        },
+        {
+          "id": "E",
+          "text": "4 metros"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Qual a ciência que estuda a atmosfera da Terra e a climatologia?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Astronomia"
+        },
+        {
+          "id": "B",
+          "text": "Metereologia"
+        },
+        {
+          "id": "C",
+          "text": "Dispersão atmosférica"
+        },
+        {
+          "id": "D",
+          "text": "Meteorologia"
+        },
+        {
+          "id": "E",
+          "text": "Horologia"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Quantos braços tem um polvo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Seis"
+        },
+        {
+          "id": "B",
+          "text": "Oito"
+        },
+        {
+          "id": "C",
+          "text": "Dez"
+        },
+        {
+          "id": "D",
+          "text": "Sete"
+        },
+        {
+          "id": "E",
+          "text": "Três"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual das alternativas contém apenas animais cujos esqueletos são externos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Caracóis, caranguejos e lagostas"
+        },
+        {
+          "id": "B",
+          "text": "Besouros, peixes e formigas"
+        },
+        {
+          "id": "C",
+          "text": "Caracóis, lulas e aranhas"
+        },
+        {
+          "id": "D",
+          "text": "Borboletas, caranguejos e peixes"
+        },
+        {
+          "id": "E",
+          "text": "Lagostas, polvos e escorpiões"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Qual das alternativas traz apenas nomes de grandes inventores?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Alfred Nobel, José Bonifácio, Leonardo da Vinci"
+        },
+        {
+          "id": "B",
+          "text": "Machado de Assis, Oscar Niemeyer e Dmitri Mendeleiev"
+        },
+        {
+          "id": "C",
+          "text": "Evangelista Torricelli, Thomas Edison, Pablo Picasso"
+        },
+        {
+          "id": "D",
+          "text": "Stephen Poplawski, Tarsila do Amaral, Amalie Auguste Melitta Bentz"
+        },
+        {
+          "id": "E",
+          "text": "Alexander Graham Bell, Bartolomeu de Gusmão, Galileu Galilei"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/conhecimentos-gerais-quiz-7/q10.jpg"
+    }
+  ]
+}

@@ -1,0 +1,277 @@
+{
+  "id": "historia-quiz-1",
+  "title": "Racha Cuca - historia — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "O que é Idade Antiga?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Período que inicia-se com a Queda do Império Romano do Ocidente e termina durante a transição para a Idade Moderna."
+        },
+        {
+          "id": "B",
+          "text": "Período que se estende desde a invenção da escrita até a Queda do Império Romano do Ocidente"
+        },
+        {
+          "id": "C",
+          "text": "Período que vai desde a Tomada de Constantinopla até a Revolução Francesa"
+        },
+        {
+          "id": "D",
+          "text": "Período que se inicia desde a Revolução Francesa até os dias atuais"
+        },
+        {
+          "id": "E",
+          "text": "Período que se estende desde o Descobrimento do Brasil até a Independência dos Estados Unidos"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q2",
+      "prompt": "Em que período ocorreu a invenção da escrita?",
+      "options": [
+        {
+          "id": "A",
+          "text": "De 1500 a 1607"
+        },
+        {
+          "id": "B",
+          "text": "De 1776 a 1822"
+        },
+        {
+          "id": "C",
+          "text": "De 1950 a 1981"
+        },
+        {
+          "id": "D",
+          "text": "De 4000 a 3500 a.C."
+        },
+        {
+          "id": "E",
+          "text": "De 1816 a 1977"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q3",
+      "prompt": "Em que ano ocorreu a Queda do Império Romano?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1500 a.C."
+        },
+        {
+          "id": "B",
+          "text": "977 a.C."
+        },
+        {
+          "id": "C",
+          "text": "476 a.C."
+        },
+        {
+          "id": "D",
+          "text": "1776 a.C."
+        },
+        {
+          "id": "E",
+          "text": "1822 a.C."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual é a região onde se localizava o Antigo Egito?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ásia Menor"
+        },
+        {
+          "id": "B",
+          "text": "China"
+        },
+        {
+          "id": "C",
+          "text": "Império Romano"
+        },
+        {
+          "id": "D",
+          "text": "Mesopotâmia"
+        },
+        {
+          "id": "E",
+          "text": "Nordeste da África"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual é o rio que cortava o Antigo Egito?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Nilo"
+        },
+        {
+          "id": "B",
+          "text": "Amazonas"
+        },
+        {
+          "id": "C",
+          "text": "Mississippi"
+        },
+        {
+          "id": "D",
+          "text": "Sena"
+        },
+        {
+          "id": "E",
+          "text": "Pó"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q6",
+      "prompt": "Entre quais desertos se localiza o Antigo Egito?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Do Atacama e da Patagônia"
+        },
+        {
+          "id": "B",
+          "text": "Do Gobi e do Taklamakan"
+        },
+        {
+          "id": "C",
+          "text": "Da Síria e da Arábia"
+        },
+        {
+          "id": "D",
+          "text": "Da Líbia e da Arábia"
+        },
+        {
+          "id": "E",
+          "text": "Do Saara e do Kalahari"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q7",
+      "prompt": "Quais foram as duas vantagens favorecidas pelo Mar Mediterrâneo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Agricultura e pecuária com outros países"
+        },
+        {
+          "id": "B",
+          "text": "Navegação e comércio com outros povos"
+        },
+        {
+          "id": "C",
+          "text": "Educação e cultura com outros sábios"
+        },
+        {
+          "id": "D",
+          "text": "Saúde e etiqueta com outras elites"
+        },
+        {
+          "id": "E",
+          "text": "Psicologia e comportamento com outros intelectuais"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual é a segunda via de comunicação depois do Mar Mediterrâneo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Mar de Azov"
+        },
+        {
+          "id": "B",
+          "text": "Mar Negro"
+        },
+        {
+          "id": "C",
+          "text": "Mar Cáspio"
+        },
+        {
+          "id": "D",
+          "text": "Mar Vermelho"
+        },
+        {
+          "id": "E",
+          "text": "Mar Adriático"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q9",
+      "prompt": "O Rio Nilo é conhecido por ser o berço da civilização:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Chinesa"
+        },
+        {
+          "id": "B",
+          "text": "Egípcia"
+        },
+        {
+          "id": "C",
+          "text": "Romana"
+        },
+        {
+          "id": "D",
+          "text": "Grega"
+        },
+        {
+          "id": "E",
+          "text": "Hindu"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q10",
+      "prompt": "Qual foi a principal atividade econômica do Antigo Egito?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Comércio"
+        },
+        {
+          "id": "B",
+          "text": "Indústria"
+        },
+        {
+          "id": "C",
+          "text": "Cooperativismo"
+        },
+        {
+          "id": "D",
+          "text": "Agricultura"
+        },
+        {
+          "id": "E",
+          "text": "Educação"
+        }
+      ],
+      "correctOptionId": "D"
+    }
+  ]
+}

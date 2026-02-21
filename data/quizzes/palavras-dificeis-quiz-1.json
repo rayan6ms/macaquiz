@@ -1,0 +1,412 @@
+{
+  "id": "palavras-dificeis-quiz-1",
+  "title": "Racha Cuca - Palavras Difíceis — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "O que é ósculo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Preguiça"
+        },
+        {
+          "id": "B",
+          "text": "Equipamento parecido com óculos, porém com uma lente só"
+        },
+        {
+          "id": "C",
+          "text": "Rapidez no pensamento"
+        },
+        {
+          "id": "D",
+          "text": "Beijo"
+        },
+        {
+          "id": "E",
+          "text": "Morte"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q2",
+      "prompt": "Se uma pessoa está rubicunda, ela está:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Desarrumada"
+        },
+        {
+          "id": "B",
+          "text": "Avermelhada"
+        },
+        {
+          "id": "C",
+          "text": "Despenteada"
+        },
+        {
+          "id": "D",
+          "text": "Feia"
+        },
+        {
+          "id": "E",
+          "text": "Falecida"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q3",
+      "prompt": "Se uma pessoa é célere, quer dizer que ela é:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Veloz"
+        },
+        {
+          "id": "B",
+          "text": "Muito conhecida"
+        },
+        {
+          "id": "C",
+          "text": "Chata demais"
+        },
+        {
+          "id": "D",
+          "text": "Casada há pouco tempo"
+        },
+        {
+          "id": "E",
+          "text": "Muito inteligente"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q4",
+      "prompt": "Se algo é inócuo, quer dizer que é:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Valioso"
+        },
+        {
+          "id": "B",
+          "text": "Inofensivo"
+        },
+        {
+          "id": "C",
+          "text": "Verdadeiro"
+        },
+        {
+          "id": "D",
+          "text": "Mentiroso"
+        },
+        {
+          "id": "E",
+          "text": "Algo quebrável com facilidade"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q5",
+      "prompt": "Ao final da guerra, o soldado está incólume. Isso quer dizer que ele está:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ferido"
+        },
+        {
+          "id": "B",
+          "text": "Morto"
+        },
+        {
+          "id": "C",
+          "text": "Totalmente sujo"
+        },
+        {
+          "id": "D",
+          "text": "São e salvo"
+        },
+        {
+          "id": "E",
+          "text": "Prisioneiro"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q6",
+      "prompt": "Se algo que foi comprado é supérfluo, quer dizer que é:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Caro"
+        },
+        {
+          "id": "B",
+          "text": "Barato"
+        },
+        {
+          "id": "C",
+          "text": "Útil"
+        },
+        {
+          "id": "D",
+          "text": "Desnecessário"
+        },
+        {
+          "id": "E",
+          "text": "Duro demais"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q7",
+      "prompt": "Em toda sala de aula sempre tem alguém que é muito loquaz. O que significa loquaz?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Um aluno muito inteligente"
+        },
+        {
+          "id": "B",
+          "text": "Um aluno dorminhoco"
+        },
+        {
+          "id": "C",
+          "text": "Um aluno muito falador"
+        },
+        {
+          "id": "D",
+          "text": "Um aluno feio demais"
+        },
+        {
+          "id": "E",
+          "text": "Um aluno cabeludo"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q8",
+      "prompt": "Se você descobre que, no seu trabalho, está acontecendo uma súcia, você:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Fica feliz, pois se trata de uma expansão da empresa."
+        },
+        {
+          "id": "B",
+          "text": "Fica triste, pois se trata de uma demissão em massa."
+        },
+        {
+          "id": "C",
+          "text": "Fica preocupado, pois se trata de uma reunião de cafajestes e malfeitores."
+        },
+        {
+          "id": "D",
+          "text": "Fica ansioso, pois se trata da incorporação da empresa por uma maior."
+        },
+        {
+          "id": "E",
+          "text": "Fica desesperado, pois se trata de uma invasão de um tipo de cobra que, apesar de não ser venenosa, pode causar vários transtornos."
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q9",
+      "prompt": "Você chamou um sujeito de pacóvio. Ele:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ficará feliz, pois você o chamou de bonito, galante."
+        },
+        {
+          "id": "B",
+          "text": "Ficará triste, pois você o chamou de tolo/simplório."
+        },
+        {
+          "id": "C",
+          "text": "Ficará feliz, pois você o chamou de inteligente."
+        },
+        {
+          "id": "D",
+          "text": "Ficará triste, pois você o chamou de molenga, devagar."
+        },
+        {
+          "id": "E",
+          "text": "Ficará triste, pois você o chamou de horroroso."
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q10",
+      "prompt": "Você viu sua mãe prescrutando algo. Ela está fazendo o quê?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Escutando atrás da porta."
+        },
+        {
+          "id": "B",
+          "text": "Fazendo comida à base de presunto."
+        },
+        {
+          "id": "C",
+          "text": "Escrevendo uma carta em papel com desenhos ao fundo."
+        },
+        {
+          "id": "D",
+          "text": "Rasgando algo em pequenos pedaços."
+        },
+        {
+          "id": "E",
+          "text": "Investigando/procurando algo com atenção."
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q11",
+      "prompt": "Capela é um substantivo coletivo de quê?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Igrejas"
+        },
+        {
+          "id": "B",
+          "text": "Velas"
+        },
+        {
+          "id": "C",
+          "text": "Cruzes"
+        },
+        {
+          "id": "D",
+          "text": "Mamões"
+        },
+        {
+          "id": "E",
+          "text": "Macacos"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q12",
+      "prompt": "Se uma saia está plissada, isso quer dizer que ela está:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Com pregas (plissê)"
+        },
+        {
+          "id": "B",
+          "text": "Manchada"
+        },
+        {
+          "id": "C",
+          "text": "Muito curta"
+        },
+        {
+          "id": "D",
+          "text": "Rasgada"
+        },
+        {
+          "id": "E",
+          "text": "Desbotada"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q13",
+      "prompt": "Dizer que quem fez este quiz é um \"chagas\" quer dizer que ele é:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Inteligente"
+        },
+        {
+          "id": "B",
+          "text": "Chato"
+        },
+        {
+          "id": "C",
+          "text": "Bonito"
+        },
+        {
+          "id": "D",
+          "text": "Falador"
+        },
+        {
+          "id": "E",
+          "text": "Professor"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q14",
+      "prompt": "O que significa \"pérfido\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Generoso"
+        },
+        {
+          "id": "B",
+          "text": "Traiçoeiro"
+        },
+        {
+          "id": "C",
+          "text": "Muito barulhento"
+        },
+        {
+          "id": "D",
+          "text": "Muito rápido"
+        },
+        {
+          "id": "E",
+          "text": "Muito tímido"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q15",
+      "prompt": "O que é \"idiossincrasia\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Uma doença contagiosa"
+        },
+        {
+          "id": "B",
+          "text": "Uma característica ou mania particular de alguém"
+        },
+        {
+          "id": "C",
+          "text": "Um tipo de planta aquática"
+        },
+        {
+          "id": "D",
+          "text": "Um instrumento musical antigo"
+        },
+        {
+          "id": "E",
+          "text": "Um sentimento de raiva intensa"
+        }
+      ],
+      "correctOptionId": "B"
+    }
+  ]
+}

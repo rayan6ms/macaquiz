@@ -1,0 +1,427 @@
+{
+  "id": "lugares-quiz-1",
+  "title": "Racha Cuca - lugares — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Em que cidade brasileira fica localizado o Elevador Lacerda?",
+      "options": [
+        {
+          "id": "A",
+          "text": "São Paulo"
+        },
+        {
+          "id": "B",
+          "text": "Salvador"
+        },
+        {
+          "id": "C",
+          "text": "Rio de Janeiro"
+        },
+        {
+          "id": "D",
+          "text": "Curitiba"
+        },
+        {
+          "id": "E",
+          "text": "Brasília"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/lugares-quiz-1/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Em que cidade fica localizado o Museu do Louvre?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Rio de Janeiro"
+        },
+        {
+          "id": "B",
+          "text": "Londres"
+        },
+        {
+          "id": "C",
+          "text": "Paris"
+        },
+        {
+          "id": "D",
+          "text": "Nova York"
+        },
+        {
+          "id": "E",
+          "text": "Roma"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/lugares-quiz-1/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Em que cidade fica localizada a Estátua da Liberdade?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Londres"
+        },
+        {
+          "id": "B",
+          "text": "Paris"
+        },
+        {
+          "id": "C",
+          "text": "Washington"
+        },
+        {
+          "id": "D",
+          "text": "Chicago"
+        },
+        {
+          "id": "E",
+          "text": "Nova York"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/lugares-quiz-1/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Em que cidade está localizado o Taj Mahal?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Mumbai (antiga Bombaim)"
+        },
+        {
+          "id": "B",
+          "text": "Nova Délhi"
+        },
+        {
+          "id": "C",
+          "text": "Agra"
+        },
+        {
+          "id": "D",
+          "text": "Calcutá (Kolkata)"
+        },
+        {
+          "id": "E",
+          "text": "Islamabad"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/lugares-quiz-1/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Em que país estão localizadas as pirâmides de Gizé (Quéops, Quéfren e Miquerinos)?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Grécia"
+        },
+        {
+          "id": "B",
+          "text": "França"
+        },
+        {
+          "id": "C",
+          "text": "Peru"
+        },
+        {
+          "id": "D",
+          "text": "Egito"
+        },
+        {
+          "id": "E",
+          "text": "Turquia"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/lugares-quiz-1/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Em que cidade fica localizada a Sydney Opera House, que é um símbolo do país?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Oslo, na Noruega"
+        },
+        {
+          "id": "B",
+          "text": "Sydney, na Austrália"
+        },
+        {
+          "id": "C",
+          "text": "Berlim, na Alemanha"
+        },
+        {
+          "id": "D",
+          "text": "Liverpool, na Inglaterra"
+        },
+        {
+          "id": "E",
+          "text": "Las Vegas, nos Estados Unidos"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/lugares-quiz-1/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "As famosas Ilhas Galápagos, com uma fauna exuberante, pertencem a que país?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Equador"
+        },
+        {
+          "id": "B",
+          "text": "Estados Unidos"
+        },
+        {
+          "id": "C",
+          "text": "Canadá"
+        },
+        {
+          "id": "D",
+          "text": "Chile"
+        },
+        {
+          "id": "E",
+          "text": "Argentina"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/lugares-quiz-1/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "A Ilha de Páscoa (Rapa Nui), onde há esculturas de pedra (moais) que intriga historiadores e arqueólogos quanto à sua origem, pertence a que país?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Peru"
+        },
+        {
+          "id": "B",
+          "text": "Austrália"
+        },
+        {
+          "id": "C",
+          "text": "Argentina"
+        },
+        {
+          "id": "D",
+          "text": "Espanha"
+        },
+        {
+          "id": "E",
+          "text": "Chile"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/lugares-quiz-1/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "O Arquipélago de Fernando de Noronha, no Brasil, pertence a que estado?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pernambuco"
+        },
+        {
+          "id": "B",
+          "text": "Ceará"
+        },
+        {
+          "id": "C",
+          "text": "Rio Grande do Norte"
+        },
+        {
+          "id": "D",
+          "text": "Alagoas"
+        },
+        {
+          "id": "E",
+          "text": "Piauí"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/lugares-quiz-1/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Em que país ficam a Praça Vermelha e o Kremlin?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Bulgária"
+        },
+        {
+          "id": "B",
+          "text": "Alemanha"
+        },
+        {
+          "id": "C",
+          "text": "Rússia"
+        },
+        {
+          "id": "D",
+          "text": "Itália"
+        },
+        {
+          "id": "E",
+          "text": "França"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/lugares-quiz-1/q10.jpg"
+    },
+    {
+      "id": "q11",
+      "prompt": "Veneza, conhecida por seus canais e paisagens românticas, fica localizada em que país?",
+      "options": [
+        {
+          "id": "A",
+          "text": "França"
+        },
+        {
+          "id": "B",
+          "text": "Itália"
+        },
+        {
+          "id": "C",
+          "text": "Turquia"
+        },
+        {
+          "id": "D",
+          "text": "Inglaterra"
+        },
+        {
+          "id": "E",
+          "text": "Grécia"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/lugares-quiz-1/q11.jpg"
+    },
+    {
+      "id": "q12",
+      "prompt": "O Vesúvio é um vulcão ativo. Em que país ele se localiza?",
+      "options": [
+        {
+          "id": "A",
+          "text": "França"
+        },
+        {
+          "id": "B",
+          "text": "Itália"
+        },
+        {
+          "id": "C",
+          "text": "Japão"
+        },
+        {
+          "id": "D",
+          "text": "Chile"
+        },
+        {
+          "id": "E",
+          "text": "Grécia"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/lugares-quiz-1/q12.jpg"
+    },
+    {
+      "id": "q13",
+      "prompt": "Em que país se localiza o Palácio de Buckingham?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Vaticano"
+        },
+        {
+          "id": "B",
+          "text": "Itália"
+        },
+        {
+          "id": "C",
+          "text": "Estados Unidos"
+        },
+        {
+          "id": "D",
+          "text": "Holanda"
+        },
+        {
+          "id": "E",
+          "text": "Reino Unido"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/lugares-quiz-1/q13.jpg"
+    },
+    {
+      "id": "q14",
+      "prompt": "A Catedral de Notre-Dame é uma das mais antigas catedrais em estilo gótico. Em que país ela se localiza?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Itália"
+        },
+        {
+          "id": "B",
+          "text": "França"
+        },
+        {
+          "id": "C",
+          "text": "Alemanha"
+        },
+        {
+          "id": "D",
+          "text": "Inglaterra"
+        },
+        {
+          "id": "E",
+          "text": "Áustria"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/lugares-quiz-1/q14.jpg"
+    },
+    {
+      "id": "q15",
+      "prompt": "O Coliseu, também conhecido como Anfiteatro Flaviano, está localizado em que país?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Espanha"
+        },
+        {
+          "id": "B",
+          "text": "México"
+        },
+        {
+          "id": "C",
+          "text": "Portugal"
+        },
+        {
+          "id": "D",
+          "text": "Itália"
+        },
+        {
+          "id": "E",
+          "text": "França"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/lugares-quiz-1/q15.jpg"
+    }
+  ]
+}

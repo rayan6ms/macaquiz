@@ -1,0 +1,247 @@
+{
+  "id": "gpt-quiz-4",
+  "title": "GPT (deficiently curated) — Jogo 4",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Qual é o maior deserto do mundo por área (incluindo desertos frios)?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Kalahari"
+        },
+        {
+          "id": "B",
+          "text": "Antártida"
+        },
+        {
+          "id": "C",
+          "text": "Gobi"
+        },
+        {
+          "id": "D",
+          "text": "Saara"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-4/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Qual destes movimentos artísticos está mais ligado a Salvador Dalí?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Realismo"
+        },
+        {
+          "id": "B",
+          "text": "Impressionismo"
+        },
+        {
+          "id": "C",
+          "text": "Cubismo"
+        },
+        {
+          "id": "D",
+          "text": "Surrealismo"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-4/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Em uma tempestade, por que vemos o relâmpago antes de ouvir o trovão?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A luz viaja mais rápido que o som"
+        },
+        {
+          "id": "B",
+          "text": "O som não se propaga na chuva"
+        },
+        {
+          "id": "C",
+          "text": "O trovão acontece sempre depois do relâmpago"
+        },
+        {
+          "id": "D",
+          "text": "O relâmpago “puxa” o som para trás"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-4/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "No futebol, o que é impedimento, de forma simplificada?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Cometer falta por trás do adversário"
+        },
+        {
+          "id": "B",
+          "text": "Tocar a bola com a mão dentro da área"
+        },
+        {
+          "id": "C",
+          "text": "Receber a bola à frente do penúltimo defensor no passe"
+        },
+        {
+          "id": "D",
+          "text": "Chutar a bola para fora da área"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-4/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Em qual alternativa o uso de “por que/porque/por quê/porquê” está correto?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Não sei porquê você veio."
+        },
+        {
+          "id": "B",
+          "text": "Ele não veio, por quê estava doente."
+        },
+        {
+          "id": "C",
+          "text": "Você fez isso porque? Não entendi."
+        },
+        {
+          "id": "D",
+          "text": "Por que você não foi? Porque não quis."
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-4/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Qual cordilheira influencia fortemente o clima e a hidrografia da América do Sul?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Andes"
+        },
+        {
+          "id": "B",
+          "text": "Alpes"
+        },
+        {
+          "id": "C",
+          "text": "Apalaches"
+        },
+        {
+          "id": "D",
+          "text": "Atlas"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-4/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Qual instrumento é típico do choro, em uma versão popular com 7 cordas?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Viola caipira"
+        },
+        {
+          "id": "B",
+          "text": "Violão"
+        },
+        {
+          "id": "C",
+          "text": "Cavaquinho"
+        },
+        {
+          "id": "D",
+          "text": "Bandolim"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-4/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual é a capital da África do Sul considerada sede do governo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Durban"
+        },
+        {
+          "id": "B",
+          "text": "Cidade do Cabo"
+        },
+        {
+          "id": "C",
+          "text": "Joanesburgo"
+        },
+        {
+          "id": "D",
+          "text": "Pretória"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-4/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "A “Rota da Seda” ficou mais famosa por conectar principalmente:",
+      "options": [
+        {
+          "id": "A",
+          "text": "África e Oceania"
+        },
+        {
+          "id": "B",
+          "text": "Ásia e Europa"
+        },
+        {
+          "id": "C",
+          "text": "América do Sul e Ásia"
+        },
+        {
+          "id": "D",
+          "text": "Europa e América do Norte"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-4/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Em corrida de rua, “pace” se refere a:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ritmo por distância"
+        },
+        {
+          "id": "B",
+          "text": "Frequência cardíaca máxima"
+        },
+        {
+          "id": "C",
+          "text": "Ritmo de respiração"
+        },
+        {
+          "id": "D",
+          "text": "Altura do tênis"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-4/q10.jpg"
+    }
+  ]
+}

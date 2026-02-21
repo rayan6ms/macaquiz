@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --font-sans: var(--font-space-grotesk);
+  --font-display: var(--font-fraunces);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-space-grotesk);
+  --font-display: var(--font-fraunces);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,7 +24,96 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), "Segoe UI", sans-serif;
+}
+
+:root[data-motion="reduced"] .fade-in,
+:root[data-motion="reduced"] .score-bump,
+:root[data-motion="reduced"] .confetti-burst::before,
+:root[data-motion="reduced"] .confetti-burst::after {
+  animation: none !important;
+}
+
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+.font-display {
+  font-family: var(--font-display), "Times New Roman", serif;
+}
+
+@layer utilities {
+  .text-display {
+    font-size: clamp(2.2rem, 3.4vw + 1rem, 3.75rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+
+  .text-title {
+    font-size: clamp(1.4rem, 1.5vw + 1rem, 2.1rem);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+
+  .text-body-lg {
+    font-size: 1.05rem;
+    line-height: 1.6;
+  }
+
+  .text-body {
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.35s ease-out both;
+}
+
+.score-bump {
+  animation: score-bump 0.45s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .fade-in,
+  .score-bump,
+  .confetti-burst::before,
+  .confetti-burst::after {
+    animation: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes score-bump {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.05);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }
 
 .confetti-burst {
@@ -110,12 +201,15 @@ body {
     transform: translate(-50%, -50%) scale(0.7) rotate(0deg);
     opacity: 0;
   }
+
   12% {
     opacity: 1;
   }
+
   70% {
     opacity: 1;
   }
+
   100% {
     transform: translate(-130px, 170px) scale(1) rotate(220deg);
     opacity: 0;
@@ -127,14 +221,36 @@ body {
     transform: translate(-50%, -50%) scale(0.7) rotate(0deg);
     opacity: 0;
   }
+
   12% {
     opacity: 1;
   }
+
   70% {
     opacity: 1;
   }
+
   100% {
     transform: translate(130px, 170px) scale(1) rotate(-220deg);
     opacity: 0;
   }
+}
+
+
+@keyframes scoreBump {
+  0% {
+    transform: scale(1);
+  }
+
+  30% {
+    transform: scale(1.08);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.score-bump {
+  animation: scoreBump 450ms ease;
 }

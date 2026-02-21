@@ -1,0 +1,367 @@
+{
+  "id": "gpt-quiz-5",
+  "title": "GPT (deficiently curated) — Jogo 5",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "O estreito de Gibraltar separa:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Espanha e Marrocos"
+        },
+        {
+          "id": "B",
+          "text": "Inglaterra e França"
+        },
+        {
+          "id": "C",
+          "text": "Itália e Grécia"
+        },
+        {
+          "id": "D",
+          "text": "Japão e Coreia"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-5/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Qual estrutura celular é mais diretamente ligada à produção de energia (ATP) na respiração?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Complexo de Golgi"
+        },
+        {
+          "id": "B",
+          "text": "Ribossomo"
+        },
+        {
+          "id": "C",
+          "text": "Núcleo"
+        },
+        {
+          "id": "D",
+          "text": "Mitocôndria"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-5/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "“Guernica”, obra famosa sobre a guerra, foi pintada por:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Picasso"
+        },
+        {
+          "id": "B",
+          "text": "Monet"
+        },
+        {
+          "id": "C",
+          "text": "Van Gogh"
+        },
+        {
+          "id": "D",
+          "text": "Dalí"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-5/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual frase está com a concordância mais adequada?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Haviam muitas pessoas na sala."
+        },
+        {
+          "id": "B",
+          "text": "Existia muitas opções no cardápio."
+        },
+        {
+          "id": "C",
+          "text": "Faz dois anos que não viajo."
+        },
+        {
+          "id": "D",
+          "text": "Fazem dois anos que não viajo."
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-5/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "A “Magna Carta” (1215) é mais associada a:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Portugal"
+        },
+        {
+          "id": "B",
+          "text": "Espanha"
+        },
+        {
+          "id": "C",
+          "text": "França"
+        },
+        {
+          "id": "D",
+          "text": "Inglaterra"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-5/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Como se chama o efeito que faz a Lua parecer maior perto do horizonte?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Paralaxe estelar"
+        },
+        {
+          "id": "B",
+          "text": "Refração atmosférica"
+        },
+        {
+          "id": "C",
+          "text": "Ilusão lunar"
+        },
+        {
+          "id": "D",
+          "text": "Efeito Doppler"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-5/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Qual é o maior órgão do corpo humano?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Fígado"
+        },
+        {
+          "id": "B",
+          "text": "Pele"
+        },
+        {
+          "id": "C",
+          "text": "Pulmões"
+        },
+        {
+          "id": "D",
+          "text": "Intestino delgado"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-5/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Em que século a família real portuguesa chegou ao Brasil?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Século XVI"
+        },
+        {
+          "id": "B",
+          "text": "Século XVII"
+        },
+        {
+          "id": "C",
+          "text": "Século XVIII"
+        },
+        {
+          "id": "D",
+          "text": "Século XIX"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-5/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "O que a escala Richter mede em um terremoto?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A magnitude"
+        },
+        {
+          "id": "B",
+          "text": "A duração do tremor"
+        },
+        {
+          "id": "C",
+          "text": "A profundidade do epicentro"
+        },
+        {
+          "id": "D",
+          "text": "A temperatura do solo"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-5/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Em qual frase o uso da crase está correto?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Entreguei o trabalho à João."
+        },
+        {
+          "id": "B",
+          "text": "Entreguei a carta à ela."
+        },
+        {
+          "id": "C",
+          "text": "Vou à praia no sábado."
+        },
+        {
+          "id": "D",
+          "text": "Assisti à o filme ontem."
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-5/q10.jpg"
+    },
+    {
+      "id": "q11",
+      "prompt": "Qual queijo é o mais tradicional na salada caprese?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Gorgonzola"
+        },
+        {
+          "id": "B",
+          "text": "Muçarela de búfala"
+        },
+        {
+          "id": "C",
+          "text": "Parmesão"
+        },
+        {
+          "id": "D",
+          "text": "Provolone"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-5/q11.jpg"
+    },
+    {
+      "id": "q12",
+      "prompt": "Considerando também seus territórios ultramarinos, qual país costuma ter mais fusos horários oficiais?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Rússia"
+        },
+        {
+          "id": "B",
+          "text": "Estados Unidos"
+        },
+        {
+          "id": "C",
+          "text": "China"
+        },
+        {
+          "id": "D",
+          "text": "França"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-5/q12.jpg"
+    },
+    {
+      "id": "q13",
+      "prompt": "Por que o ferro tende a enferrujar mais rápido em ambiente úmido?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Porque a água impede o contato com o oxigênio"
+        },
+        {
+          "id": "B",
+          "text": "Porque o ferro se transforma imediatamente em pó"
+        },
+        {
+          "id": "C",
+          "text": "Porque a umidade acelera a oxidação na presença de oxigênio"
+        },
+        {
+          "id": "D",
+          "text": "Porque a umidade neutraliza o metal e o torna inerte"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-5/q13.jpg"
+    },
+    {
+      "id": "q14",
+      "prompt": "Quem compôs a obra musical conhecida como \"As Quatro Estações\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Johann Sebastian Bach"
+        },
+        {
+          "id": "B",
+          "text": "Wolfgang Amadeus Mozart"
+        },
+        {
+          "id": "C",
+          "text": "George Frideric Handel"
+        },
+        {
+          "id": "D",
+          "text": "Antonio Vivaldi"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-5/q14.jpg"
+    },
+    {
+      "id": "q15",
+      "prompt": "Se 5 máquinas fazem 5 peças em 5 minutos, quanto tempo 10 máquinas levam para fazer 10 peças?",
+      "options": [
+        {
+          "id": "A",
+          "text": "2 minutos e 30 segundos"
+        },
+        {
+          "id": "B",
+          "text": "5 minutos"
+        },
+        {
+          "id": "C",
+          "text": "10 minutos"
+        },
+        {
+          "id": "D",
+          "text": "20 minutos"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-5/q15.jpg"
+    }
+  ]
+}

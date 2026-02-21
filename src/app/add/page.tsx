@@ -13,7 +13,54 @@ type TopicSummary = {
     title: string;
     questionCount: number;
     missingImages: number;
+    state: QuizLifecycleState;
+    currentVersionId: string | null;
+    publishedVersionId: string | null;
+    openFlags: number;
+    commentsCount: number;
   }[];
+};
+
+type QuizLifecycleState = "draft" | "in_review" | "published" | "archived";
+
+type QuizLifecycleVersion = {
+  versionId: string;
+  createdAt: string;
+  actor: string;
+  role: "viewer" | "editor" | "admin";
+  action: string;
+  note?: string;
+  validationErrors: string[];
+};
+
+type QuizLifecycleComment = {
+  id: string;
+  createdAt: string;
+  actor: string;
+  role: "viewer" | "editor" | "admin";
+  message: string;
+};
+
+type QuizLifecycleFlag = {
+  id: string;
+  reason: string;
+  createdAt: string;
+  createdBy: string;
+  createdByRole: "viewer" | "editor" | "admin";
+  status: "open" | "resolved";
+  resolvedAt?: string;
+  resolvedBy?: string;
+  resolutionNote?: string;
+};
+
+type QuizLifecycleRecord = {
+  quizId: string;
+  state: QuizLifecycleState;
+  currentVersionId: string | null;
+  publishedVersionId: string | null;
+  versions: QuizLifecycleVersion[];
+  comments: QuizLifecycleComment[];
+  flags: QuizLifecycleFlag[];
 };
 
 type ParsedQuestion = {
@@ -29,9 +76,21 @@ type ParsedQuiz = {
   questions: ParsedQuestion[];
 };
 
+type AdminSession = {
+  actor: string;
+  role: "viewer" | "editor" | "admin";
+  capabilities: string[];
+};
+
 const steps = ["Tema", "Quiz", "Imagens"];
 const TOPICS_PER_PAGE = 8;
 const QUIZZES_PER_PAGE = 8;
+const LIFECYCLE_LABELS: Record<QuizLifecycleState, string> = {
+  draft: "Rascunho",
+  in_review: "Em revisão",
+  published: "Publicado",
+  archived: "Arquivado",
+};
 
 function isJpeg(file: File) {
   if (file.type === "image/jpeg") return true;
@@ -73,6 +132,16 @@ export default function AddPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [lifecycle, setLifecycle] = useState<QuizLifecycleRecord | null>(null);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  const [lifecycleBusyAction, setLifecycleBusyAction] = useState<string | null>(null);
+  const [lifecycleComment, setLifecycleComment] = useState("");
+  const [flagReason, setFlagReason] = useState("");
+  const [adminSession, setAdminSession] = useState<AdminSession | null>(null);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [authToken, setAuthToken] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
 
   const topicSlug = useMemo(() => slugify(topicDraft), [topicDraft]);
   const topicDuplicate = useMemo(
@@ -91,26 +160,64 @@ export default function AddPage() {
     if (!topic) return false;
     return topic.quizzes.some((q) => q.id === quizSlug);
   }, [topics, quizSlug, selectedTopic]);
+  const canMutate = useMemo(
+    () => Boolean(adminSession?.capabilities.includes("quiz:mutate")),
+    [adminSession]
+  );
+
+  async function loadTopics() {
+    setIsLoadingTopics(true);
+    setTopicsError(null);
+    try {
+      const res = await fetch("/api/quiz-builder", { cache: "no-store" });
+      if (res.status === 401 || res.status === 403) {
+        setTopics([]);
+        setTopicsError("Faça login para acessar o painel.");
+        return;
+      }
+      if (!res.ok) throw new Error("Falha ao carregar temas.");
+      const data = (await res.json()) as { topics: TopicSummary[] };
+      setTopics(data.topics ?? []);
+    } catch {
+      setTopicsError("Não foi possível carregar os temas.");
+    } finally {
+      setIsLoadingTopics(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
 
-    async function loadTopics() {
-      setIsLoadingTopics(true);
-      setTopicsError(null);
+    async function bootstrapSession() {
+      setIsCheckingSession(true);
+      setAuthError(null);
       try {
-        const res = await fetch("/api/quiz-builder");
-        if (!res.ok) throw new Error("Falha ao carregar temas.");
-        const data = (await res.json()) as { topics: TopicSummary[] };
-        if (active) setTopics(data.topics ?? []);
-      } catch (err) {
-        if (active) setTopicsError("Não foi possível carregar os temas.");
+        const res = await fetch("/api/admin/session", { cache: "no-store" });
+        if (!active) return;
+        if (!res.ok) {
+          setAdminSession(null);
+          setTopics([]);
+          return;
+        }
+        const data = (await res.json()) as { session?: AdminSession };
+        if (!active) return;
+        if (!data.session) {
+          setAdminSession(null);
+          setTopics([]);
+          return;
+        }
+        setAdminSession(data.session);
+        await loadTopics();
+      } catch {
+        if (!active) return;
+        setAdminSession(null);
+        setTopics([]);
       } finally {
-        if (active) setIsLoadingTopics(false);
+        if (active) setIsCheckingSession(false);
       }
     }
 
-    loadTopics();
+    void bootstrapSession();
     return () => {
       active = false;
     };
@@ -140,6 +247,62 @@ export default function AddPage() {
     setImagePreviews([]);
   }
 
+  async function handleAdminLogin() {
+    if (!authToken.trim()) {
+      setAuthError("Informe um token de admin.");
+      return;
+    }
+
+    setIsAuthSubmitting(true);
+    setAuthError(null);
+    try {
+      const response = await fetch("/api/admin/session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ token: authToken.trim() }),
+      });
+
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        session?: AdminSession;
+      };
+
+      if (!response.ok || !data.session) {
+        setAuthError(data.error ?? "Falha ao autenticar.");
+        return;
+      }
+
+      setAdminSession(data.session);
+      setAuthToken("");
+      await loadTopics();
+    } catch {
+      setAuthError("Falha ao autenticar.");
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  }
+
+  async function handleAdminLogout() {
+    try {
+      await fetch("/api/admin/session", { method: "DELETE" });
+    } finally {
+      setAdminSession(null);
+      setTopics([]);
+      setTopicsError(null);
+      setStep(0);
+      setSelectedTopic(null);
+      setSaveError(null);
+      setSaveSuccess(null);
+      setLifecycle(null);
+      setLifecycleError(null);
+      setLifecycleComment("");
+      setFlagReason("");
+    }
+  }
+
   function selectExistingTopic(topicId: string) {
     setSelectedTopic({ id: topicId, isNew: false });
     setQuizzesPage(0);
@@ -153,6 +316,10 @@ export default function AddPage() {
     setRevealedAnswers({});
     setImageFiles([]);
     clearPreviews();
+    setLifecycle(null);
+    setLifecycleError(null);
+    setLifecycleComment("");
+    setFlagReason("");
   }
 
   function useNewTopic() {
@@ -169,6 +336,10 @@ export default function AddPage() {
     setRevealedAnswers({});
     setImageFiles([]);
     clearPreviews();
+    setLifecycle(null);
+    setLifecycleError(null);
+    setLifecycleComment("");
+    setFlagReason("");
   }
 
   async function loadExistingQuiz(quizId: string) {
@@ -179,8 +350,17 @@ export default function AddPage() {
       const res = await fetch(
         `/api/quiz-builder?topicId=${selectedTopic.id}&quizId=${quizId}`
       );
+      if (res.status === 401 || res.status === 403) {
+        setQuizError("Sessão de admin inválida. Faça login novamente.");
+        setAdminSession(null);
+        setLifecycle(null);
+        return;
+      }
       if (!res.ok) throw new Error("Falha ao carregar quiz.");
-      const data = (await res.json()) as { quiz?: ParsedQuiz };
+      const data = (await res.json()) as {
+        quiz?: ParsedQuiz;
+        lifecycle?: QuizLifecycleRecord;
+      };
       if (!data.quiz || !Array.isArray(data.quiz.questions)) {
         throw new Error("Quiz inválido.");
       }
@@ -200,8 +380,11 @@ export default function AddPage() {
       setRevealedAnswers({});
       setImageFiles(new Array(data.quiz.questions.length).fill(null));
       clearPreviews();
+      setLifecycle(data.lifecycle ?? null);
+      setLifecycleError(null);
     } catch (err) {
       setQuizError(err instanceof Error ? err.message : "Falha ao carregar quiz.");
+      setLifecycle(null);
     } finally {
       setIsLoadingQuiz(false);
     }
@@ -212,6 +395,8 @@ export default function AddPage() {
     setQuizFile(file);
     setQuizError(null);
     setQuizData(null);
+    setLifecycle(null);
+    setLifecycleError(null);
     setRevealedAnswers({});
     if (!file) return;
 
@@ -263,8 +448,77 @@ export default function AddPage() {
     });
   }
 
+  async function runLifecycleAction(
+    action:
+      | "submit_review"
+      | "request_changes"
+      | "publish"
+      | "archive"
+      | "restore_draft"
+      | "rollback"
+      | "comment"
+      | "flag"
+      | "resolve_flag",
+    extra?: { versionId?: string; flagId?: string; reason?: string; comment?: string }
+  ) {
+    if (!selectedTopic || !selectedQuizId) {
+      setLifecycleError("Selecione um quiz existente para usar governança.");
+      return;
+    }
+
+    setLifecycleBusyAction(action);
+    setLifecycleError(null);
+    try {
+      const response = await fetch("/api/quiz-builder", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action,
+          topicId: selectedTopic.id,
+          quizId: selectedQuizId,
+          versionId: extra?.versionId,
+          flagId: extra?.flagId,
+          reason: extra?.reason,
+          comment: extra?.comment,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        error?: string;
+        lifecycle?: QuizLifecycleRecord;
+      };
+
+      if (!response.ok || !data.lifecycle) {
+        setLifecycleError(data.error ?? "Falha na ação de governança.");
+        if (response.status === 401 || response.status === 403) {
+          setAdminSession(null);
+        }
+        return;
+      }
+
+      setLifecycle(data.lifecycle);
+      setLifecycleComment("");
+      if (action === "flag") {
+        setFlagReason("");
+      }
+
+      await loadTopics();
+
+      if (["rollback", "publish"].includes(action)) {
+        await loadExistingQuiz(selectedQuizId);
+      }
+    } catch {
+      setLifecycleError("Falha na ação de governança.");
+    } finally {
+      setLifecycleBusyAction(null);
+    }
+  }
+
   async function handleSave() {
     if (
+      !canMutate ||
       !selectedTopic ||
       !quizData ||
       (!quizSlug && quizMode === "new") ||
@@ -297,7 +551,22 @@ export default function AddPage() {
       });
 
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
+        const data = (await res.json()) as {
+          error?: string;
+          code?: string;
+          retryAfterMs?: number;
+        };
+        if (res.status === 401 || res.status === 403) {
+          setAdminSession(null);
+        }
+        if (data.code === "RATE_LIMITED" && data.retryAfterMs) {
+          setSaveError(
+            `Muitas tentativas. Tente novamente em ${Math.ceil(
+              data.retryAfterMs / 1000
+            )}s.`
+          );
+          return;
+        }
         setSaveError(data?.error ?? "Falha ao salvar o quiz.");
         return;
       }
@@ -315,13 +584,13 @@ export default function AddPage() {
       setRevealedAnswers({});
       setImageFiles([]);
       clearPreviews();
+      setLifecycle(null);
+      setLifecycleError(null);
+      setLifecycleComment("");
+      setFlagReason("");
 
-      const refreshed = await fetch("/api/quiz-builder");
-      if (refreshed.ok) {
-        const data = (await refreshed.json()) as { topics: TopicSummary[] };
-        setTopics(data.topics ?? []);
-      }
-    } catch (err) {
+      await loadTopics();
+    } catch {
       setSaveError("Falha ao salvar o quiz.");
     } finally {
       setIsSaving(false);
@@ -332,13 +601,14 @@ export default function AddPage() {
     Boolean(selectedTopic) ||
     (topicNameOk && topicSlugOk && !topicDuplicate && topicSlug);
   const canAdvanceQuiz =
-    quizMode === "new"
+    canMutate &&
+    (quizMode === "new"
       ? Boolean(quizData) &&
         Boolean(quizFile) &&
         quizNameOk &&
         quizSlugOk &&
         !quizDuplicate
-      : Boolean(quizData) && Boolean(selectedQuizId);
+      : Boolean(quizData) && Boolean(selectedQuizId));
 
   const currentTopic = selectedTopic
     ? topics.find((t) => t.id === selectedTopic.id) ?? null
@@ -365,16 +635,80 @@ export default function AddPage() {
     (quizzesPageSafe + 1) * QUIZZES_PER_PAGE
   );
 
+  if (isCheckingSession) {
+    return (
+      <main className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 p-4 sm:p-8 text-white">
+        <div className="mx-auto w-full max-w-3xl rounded-3xl border border-white/10 bg-black/30 p-8 text-center">
+          Verificando sessão de admin...
+        </div>
+      </main>
+    );
+  }
+
+  if (!adminSession) {
+    return (
+      <main className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 p-4 sm:p-8 text-white">
+        <div className="mx-auto w-full max-w-3xl rounded-3xl border border-white/10 bg-black/30 p-8">
+          <div className="text-sm opacity-70">Admin</div>
+          <div className="text-3xl font-semibold">Acesso ao painel de quizzes</div>
+          <div className="mt-2 text-sm opacity-70">
+            Entre com um token de admin para iniciar uma sessão autenticada.
+          </div>
+          <div className="mt-6 space-y-3">
+            <label className="block text-sm opacity-80" htmlFor="admin-login-token">
+              Token
+            </label>
+            <input
+              id="admin-login-token"
+              type="password"
+              value={authToken}
+              onChange={(e) => setAuthToken(e.target.value)}
+              placeholder="Cole aqui seu token de admin"
+              className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-white/20"
+            />
+            {authError && <div className="text-sm text-rose-200">{authError}</div>}
+            <button
+              type="button"
+              onClick={handleAdminLogin}
+              disabled={isAuthSubmitting}
+              className="rounded-xl bg-emerald-500/30 px-4 py-2 text-sm font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
+            >
+              {isAuthSubmitting ? "Autenticando..." : "Entrar"}
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 p-4 sm:p-8 text-white">
       <div className="mx-auto w-full max-w-5xl">
-        <div className="mb-6">
-          <div className="text-sm opacity-70">Criador de quizzes</div>
-          <div className="text-3xl font-semibold">Adicionar novo quiz</div>
-          <div className="mt-2 text-sm opacity-70">
-            Configure o tema, envie o JSON e associe imagens para cada pergunta.
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="text-sm opacity-70">Criador de quizzes</div>
+            <div className="text-3xl font-semibold">Adicionar novo quiz</div>
+            <div className="mt-2 text-sm opacity-70">
+              Configure o tema, envie o JSON e associe imagens para cada pergunta.
+            </div>
+            <div className="mt-2 text-xs opacity-70">
+              Sessão: <span className="font-semibold">{adminSession.role}</span>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={handleAdminLogout}
+            className="rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold hover:bg-white/20 transition"
+          >
+            Sair
+          </button>
         </div>
+
+        {!canMutate && (
+          <div className="mb-4 rounded-2xl bg-amber-500/15 p-4 text-amber-100">
+            Sua sessão é somente leitura. Use um token com permissão de editor/admin para salvar alterações.
+          </div>
+        )}
 
         <div className="mb-6 flex flex-wrap gap-2">
           {steps.map((label, idx) => (
@@ -561,6 +895,10 @@ export default function AddPage() {
                       setQuizTitle("");
                       setQuizFile(null);
                       setQuizData(null);
+                      setLifecycle(null);
+                      setLifecycleError(null);
+                      setLifecycleComment("");
+                      setFlagReason("");
                       setRevealedAnswers({});
                       setImageFiles([]);
                       clearPreviews();
@@ -583,6 +921,10 @@ export default function AddPage() {
                       setQuizTitle("");
                       setQuizFile(null);
                       setQuizData(null);
+                      setLifecycle(null);
+                      setLifecycleError(null);
+                      setLifecycleComment("");
+                      setFlagReason("");
                       setRevealedAnswers({});
                       setImageFiles([]);
                       clearPreviews();
@@ -625,6 +967,15 @@ export default function AddPage() {
                                 </div>
                                 <div className="text-xs opacity-70">
                                   [{imageCount}/{quiz.questionCount}] imagens
+                                </div>
+                                <div className="text-xs opacity-80">
+                                  Estado:{" "}
+                                  <span className="font-semibold">
+                                    {LIFECYCLE_LABELS[quiz.state] ?? quiz.state}
+                                  </span>
+                                </div>
+                                <div className="text-xs opacity-70">
+                                  Flags abertas: {quiz.openFlags} • Comentários: {quiz.commentsCount}
                                 </div>
                               </button>
                             );
@@ -799,6 +1150,193 @@ export default function AddPage() {
               </div>
             )}
 
+            {quizMode === "existing" && selectedQuizId && lifecycle && (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/30 p-4">
+                <div className="text-sm opacity-70">Governança do quiz</div>
+                <div className="mt-2 text-sm">
+                  Estado atual:{" "}
+                  <span className="font-semibold">
+                    {LIFECYCLE_LABELS[lifecycle.state] ?? lifecycle.state}
+                  </span>
+                </div>
+                <div className="mt-1 text-xs opacity-70">
+                  Versão atual: {lifecycle.currentVersionId ?? "—"} • Publicada:{" "}
+                  {lifecycle.publishedVersionId ?? "—"}
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => runLifecycleAction("submit_review", { comment: lifecycleComment })}
+                    disabled={lifecycleBusyAction !== null || lifecycle.state !== "draft"}
+                    className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
+                  >
+                    {lifecycleBusyAction === "submit_review"
+                      ? "Enviando..."
+                      : "Enviar para revisão"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runLifecycleAction("request_changes", { comment: lifecycleComment })}
+                    disabled={lifecycleBusyAction !== null || lifecycle.state !== "in_review"}
+                    className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
+                  >
+                    {lifecycleBusyAction === "request_changes"
+                      ? "Aplicando..."
+                      : "Voltar para rascunho"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runLifecycleAction("publish", { comment: lifecycleComment })}
+                    disabled={lifecycleBusyAction !== null || lifecycle.state !== "in_review"}
+                    className="rounded-xl bg-emerald-500/30 px-3 py-2 text-xs font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
+                  >
+                    {lifecycleBusyAction === "publish" ? "Publicando..." : "Publicar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runLifecycleAction("archive", { comment: lifecycleComment })}
+                    disabled={lifecycleBusyAction !== null || lifecycle.state !== "published"}
+                    className="rounded-xl bg-amber-500/30 px-3 py-2 text-xs font-semibold hover:bg-amber-500/40 disabled:opacity-40 transition"
+                  >
+                    {lifecycleBusyAction === "archive" ? "Arquivando..." : "Arquivar"}
+                  </button>
+                </div>
+
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => runLifecycleAction("restore_draft", { comment: lifecycleComment })}
+                    disabled={lifecycleBusyAction !== null || lifecycle.state !== "archived"}
+                    className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
+                  >
+                    {lifecycleBusyAction === "restore_draft"
+                      ? "Restaurando..."
+                      : "Restaurar para rascunho"}
+                  </button>
+                </div>
+
+                <div className="mt-4 text-xs opacity-80">
+                  Comentário de revisão/moderação (opcional)
+                </div>
+                <textarea
+                  value={lifecycleComment}
+                  onChange={(e) => setLifecycleComment(e.target.value)}
+                  rows={2}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white/20"
+                  placeholder="Ex.: ajustar consistência de alternativas na pergunta 3"
+                />
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    onClick={() => runLifecycleAction("comment", { comment: lifecycleComment })}
+                    disabled={lifecycleBusyAction !== null || !lifecycleComment.trim()}
+                    className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
+                  >
+                    {lifecycleBusyAction === "comment" ? "Salvando..." : "Adicionar comentário"}
+                  </button>
+                </div>
+
+                <div className="mt-4 text-xs opacity-80">Flag de moderação</div>
+                <input
+                  value={flagReason}
+                  onChange={(e) => setFlagReason(e.target.value)}
+                  placeholder="Motivo da flag"
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white/20"
+                />
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    onClick={() => runLifecycleAction("flag", { reason: flagReason })}
+                    disabled={lifecycleBusyAction !== null || !flagReason.trim()}
+                    className="rounded-xl bg-rose-500/30 px-3 py-2 text-xs font-semibold hover:bg-rose-500/40 disabled:opacity-40 transition"
+                  >
+                    {lifecycleBusyAction === "flag" ? "Sinalizando..." : "Criar flag"}
+                  </button>
+                </div>
+
+                <div className="mt-4 text-xs opacity-80">Versões (rollback)</div>
+                <div className="mt-2 max-h-44 space-y-2 overflow-auto pr-1">
+                  {lifecycle.versions.length === 0 ? (
+                    <div className="text-xs opacity-70">Nenhuma versão registrada.</div>
+                  ) : (
+                    lifecycle.versions
+                      .slice()
+                      .reverse()
+                      .map((version) => (
+                        <div
+                          key={version.versionId}
+                          className="rounded-xl border border-white/10 bg-white/5 p-2 text-xs"
+                        >
+                          <div className="font-semibold">{version.versionId}</div>
+                          <div className="opacity-70">
+                            {new Date(version.createdAt).toLocaleString()} • {version.role}
+                          </div>
+                          <div className="opacity-70">Ação: {version.action}</div>
+                          {version.note && <div className="opacity-80">{version.note}</div>}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runLifecycleAction("rollback", {
+                                versionId: version.versionId,
+                                comment: lifecycleComment,
+                              })
+                            }
+                            disabled={lifecycleBusyAction !== null}
+                            className="mt-2 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20 disabled:opacity-40 transition"
+                          >
+                            {lifecycleBusyAction === "rollback" &&
+                            lifecycle.currentVersionId !== version.versionId
+                              ? "Aplicando rollback..."
+                              : "Rollback para esta versão"}
+                          </button>
+                        </div>
+                      ))
+                  )}
+                </div>
+
+                <div className="mt-4 text-xs opacity-80">Flags</div>
+                <div className="mt-2 space-y-2">
+                  {lifecycle.flags.length === 0 ? (
+                    <div className="text-xs opacity-70">Sem flags.</div>
+                  ) : (
+                    lifecycle.flags.map((flag) => (
+                      <div
+                        key={flag.id}
+                        className="rounded-xl border border-white/10 bg-white/5 p-2 text-xs"
+                      >
+                        <div className="font-semibold">{flag.reason}</div>
+                        <div className="opacity-70">
+                          {flag.status === "open" ? "Aberta" : "Resolvida"} • {flag.createdBy}
+                        </div>
+                        {flag.status === "open" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runLifecycleAction("resolve_flag", {
+                                flagId: flag.id,
+                                comment: lifecycleComment,
+                              })
+                            }
+                            disabled={lifecycleBusyAction !== null}
+                            className="mt-2 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20 disabled:opacity-40 transition"
+                          >
+                            Resolver flag
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {lifecycleError && (
+                  <div className="mt-3 rounded-xl bg-rose-500/15 p-3 text-xs text-rose-100">
+                    {lifecycleError}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="mt-6 flex items-center justify-between">
               <button
                 type="button"
@@ -967,11 +1505,11 @@ export default function AddPage() {
               </button>
               <button
                 type="button"
-                disabled={isSaving}
+                disabled={isSaving || !canMutate}
                 onClick={handleSave}
                 className="rounded-xl bg-emerald-500/30 px-4 py-2 text-sm font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
               >
-                {isSaving ? "Salvando…" : "Salvar quiz"}
+                {isSaving ? "Salvando…" : canMutate ? "Salvar quiz" : "Sem permissão para salvar"}
               </button>
             </div>
           </section>

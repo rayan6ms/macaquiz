@@ -1,0 +1,275 @@
+{
+  "id": "universo-quiz-1",
+  "title": "Racha Cuca - universo — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Quem foi o primeiro homem a ir até o espaço? E em que ano? E em que nave?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Nicolau Copérnico; em 1969; na nave Apollo 11."
+        },
+        {
+          "id": "B",
+          "text": "Neil Armstrong; em 1961; na nave Apollo 11."
+        },
+        {
+          "id": "C",
+          "text": "Iúri Gargárin; em 1969; na nave Vostok 1."
+        },
+        {
+          "id": "D",
+          "text": "Iúri Gargárin; em 1961; na nave Vostok 1."
+        },
+        {
+          "id": "E",
+          "text": "Neil Armstrong; em 1969; na nave Vostok 1."
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/universo-quiz-1/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Qual o nome da estrela que indica o \"pé\" da constelação do Cruzeiro do Sul?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Acrux (Alfa Crucis)"
+        },
+        {
+          "id": "B",
+          "text": "Gacrux (Gama Crucis)"
+        },
+        {
+          "id": "C",
+          "text": "Mimosa (Beta Crucis)"
+        },
+        {
+          "id": "D",
+          "text": "Delta Crucis"
+        },
+        {
+          "id": "E",
+          "text": "Alfa Centauri"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-1/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Qual é o maior satélite do Sistema Solar?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ganimedes"
+        },
+        {
+          "id": "B",
+          "text": "Titã"
+        },
+        {
+          "id": "C",
+          "text": "Lua"
+        },
+        {
+          "id": "D",
+          "text": "Io"
+        },
+        {
+          "id": "E",
+          "text": "Europa"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-1/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "A faixa de asteróides está situada entre as órbitas de quais planetas?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Marte e Júpiter"
+        },
+        {
+          "id": "B",
+          "text": "Mercúrio e Vênus"
+        },
+        {
+          "id": "C",
+          "text": "Terra e Marte"
+        },
+        {
+          "id": "D",
+          "text": "Júpiter e Saturno"
+        },
+        {
+          "id": "E",
+          "text": "Urano e Saturno"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-1/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "O tempo de rotação da Lua é o mesmo tempo do de translação. Sabendo disso, em quantos dias ela dá uma volta ao redor da Terra?",
+      "options": [
+        {
+          "id": "A",
+          "text": "27,3 dias"
+        },
+        {
+          "id": "B",
+          "text": "29,5 dias"
+        },
+        {
+          "id": "C",
+          "text": "24 horas"
+        },
+        {
+          "id": "D",
+          "text": "365 dias"
+        },
+        {
+          "id": "E",
+          "text": "7 dias"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-1/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Plutão, agora, é considerado um planeta anão, juntamente com dois planetas anões. Quais os nomes desses planetas anões?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Haumea e Makemake"
+        },
+        {
+          "id": "B",
+          "text": "Ceres e Éris"
+        },
+        {
+          "id": "C",
+          "text": "Sedna e Quaoar"
+        },
+        {
+          "id": "D",
+          "text": "Titã e Deimos"
+        },
+        {
+          "id": "E",
+          "text": "Vesta e Pallas"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/universo-quiz-1/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Qual é o nome da maior estrela já descoberta até hoje?",
+      "options": [
+        {
+          "id": "A",
+          "text": "UY Scuti"
+        },
+        {
+          "id": "B",
+          "text": "Betelgeuse"
+        },
+        {
+          "id": "C",
+          "text": "VY Canis Majoris"
+        },
+        {
+          "id": "D",
+          "text": "R136a1"
+        },
+        {
+          "id": "E",
+          "text": "Antares"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-1/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "O Sol está localizado a quantos milhões de quilômetros da terra?",
+      "options": [
+        {
+          "id": "A",
+          "text": "384 mil km"
+        },
+        {
+          "id": "B",
+          "text": "4,2 milhões de km"
+        },
+        {
+          "id": "C",
+          "text": "150 milhões de km"
+        },
+        {
+          "id": "D",
+          "text": "1,5 bilhão de km"
+        },
+        {
+          "id": "E",
+          "text": "15 milhões de km"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/universo-quiz-1/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual é a velocidade da luz?",
+      "options": [
+        {
+          "id": "A",
+          "text": "300 km/s"
+        },
+        {
+          "id": "B",
+          "text": "300000 km/s"
+        },
+        {
+          "id": "C",
+          "text": "300 km/h"
+        },
+        {
+          "id": "D",
+          "text": "300000 km/h"
+        },
+        {
+          "id": "E",
+          "text": "300000 m/s"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/universo-quiz-1/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Os únicos planetas que não possuem satélites são Mercúrio e Vênus. Essa afirmação é verdadeira ou falsa?",
+      "options": [
+        {
+          "id": "A",
+          "text": "V"
+        },
+        {
+          "id": "B",
+          "text": "F"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/universo-quiz-1/q10.jpg"
+    }
+  ]
+}

@@ -1,0 +1,275 @@
+{
+  "id": "ciencia-quiz-1",
+  "title": "Racha Cuca - ciencia — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Em 150 A.C., Hiparco inventa uma calculadora de posições astronômicas. Essa invenção é o:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Astrolábio"
+        },
+        {
+          "id": "B",
+          "text": "Sextante"
+        },
+        {
+          "id": "C",
+          "text": "Ábaco"
+        },
+        {
+          "id": "D",
+          "text": "Teodolito"
+        },
+        {
+          "id": "E",
+          "text": "Taumatrópio"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/ciencia-quiz-1/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Nesse ano, John Logie Baird, reconhecido, junto com Philo Farnsworth, como o mais importante pioneiro do desenvolvimento da televisão, fez a primeira transmissão de imagens coloridas. O parágrafo acima refere-se a que ano?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1926"
+        },
+        {
+          "id": "B",
+          "text": "1928"
+        },
+        {
+          "id": "C",
+          "text": "1930"
+        },
+        {
+          "id": "D",
+          "text": "1934"
+        },
+        {
+          "id": "E",
+          "text": "1935"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/ciencia-quiz-1/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Comumente chamado de Hubble, o telescópio espacial, lançado em 1990, foi batizado em homenagem a Edwin Powell Hubble, astrônomo americano responsável pela seguinte descoberta:",
+      "options": [
+        {
+          "id": "A",
+          "text": "O princípio que rege o movimento da Lua em torno da Terra é o mesmo que rege o da Terra ao redor do Sol."
+        },
+        {
+          "id": "B",
+          "text": "Existem outras galáxias fora da Via Láctea."
+        },
+        {
+          "id": "C",
+          "text": "Júpiter é um gigante gasoso."
+        },
+        {
+          "id": "D",
+          "text": "O Universo sempre existiu e sempre existirá."
+        },
+        {
+          "id": "E",
+          "text": "O Sol terá seu fim com uma supernova."
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/ciencia-quiz-1/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Atualmente (janeiro de 2013), cientistas acreditam que a maior parte do Universo (aproximadamente 73%) é constituída de:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Matéria escura"
+        },
+        {
+          "id": "B",
+          "text": "Energia escura"
+        },
+        {
+          "id": "C",
+          "text": "Átomos"
+        },
+        {
+          "id": "D",
+          "text": "Luz"
+        },
+        {
+          "id": "E",
+          "text": "Microondas"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/ciencia-quiz-1/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "As ligações que unem os constituintes dos sólidos, líquidos, gases e plasmas são baseadas em que tipo de força?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Nuclear forte"
+        },
+        {
+          "id": "B",
+          "text": "Nuclear fraca"
+        },
+        {
+          "id": "C",
+          "text": "Gravitacional"
+        },
+        {
+          "id": "D",
+          "text": "Eletromagnética"
+        },
+        {
+          "id": "E",
+          "text": "Centrípeta"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/ciencia-quiz-1/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Quando observamos uma estrela no céu geralmente notamos que ela apresenta um brilho azulado ou avermelhado, em casos especiais elas apresentam uma outra variação de cor. Considerando-se apenas o brilho azul e o vermelho, este efeito pode ser explicado por qual das afirmações abaixo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "A cor do brilho é determinado pela velocidade de rotação da estrela."
+        },
+        {
+          "id": "B",
+          "text": "A cor vermelha é originária de uma estrela em rotação enquanto a azul é característica de uma estrela sem rotação."
+        },
+        {
+          "id": "C",
+          "text": "As estrelas estão se aproximando ou afastando-se de nós."
+        },
+        {
+          "id": "D",
+          "text": "A cor do brilho da estrela é determinado pela sua temperatura, quanto mais quente ela for, mais ela desvia seu espectro para o vermelho."
+        },
+        {
+          "id": "E",
+          "text": "O azul e o vermelho são apenas confusões da nossa mente, o brilho original de toda estrela é branco e não tem relação alguma com as explicações citadas acima."
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/ciencia-quiz-1/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "Cientista que modificou a noção da realidade física na primeira metade do século XX, no qual os conceitos de espaço e tempo sofreram uma grande mudança em seu sentido convencional. Quem foi esse cientista?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Stephen Hawking"
+        },
+        {
+          "id": "B",
+          "text": "Albert Einstein"
+        },
+        {
+          "id": "C",
+          "text": "Louis de Broglie"
+        },
+        {
+          "id": "D",
+          "text": "Erwin Schrödinger"
+        },
+        {
+          "id": "E",
+          "text": "Charles Edouard Guillaume"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/ciencia-quiz-1/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "O sentido do giro de um furacão difere entre os hemisférios. No hemisfério norte um furacão gira no sentido anti-horário e no hemisfério sul esse giro ocorre no sentido horário. Verdadeiro ou falso?",
+      "options": [
+        {
+          "id": "A",
+          "text": "V"
+        },
+        {
+          "id": "B",
+          "text": "F"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/ciencia-quiz-1/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual dos nomes abaixo não corresponde à um grande físico do século XIX?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pierre Curie"
+        },
+        {
+          "id": "B",
+          "text": "Franz Ernst Neumann"
+        },
+        {
+          "id": "C",
+          "text": "Heinrich Hertz"
+        },
+        {
+          "id": "D",
+          "text": "Michael Faraday"
+        },
+        {
+          "id": "E",
+          "text": "Alan Heeger"
+        }
+      ],
+      "correctOptionId": "E",
+      "image": "/images/quizzes/ciencia-quiz-1/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "A busca pela união de dois extremos da física atual, a mecânica quântica e a relatividade geral, define o objetivo central da seguinte teoria:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Teoria da Grande Unificação (TGU)"
+        },
+        {
+          "id": "B",
+          "text": "Teoria Geral (TG)"
+        },
+        {
+          "id": "C",
+          "text": "Teoria de Planck-Einstein (TPE)"
+        },
+        {
+          "id": "D",
+          "text": "Teoria de Todas as Coisas (TTC)"
+        },
+        {
+          "id": "E",
+          "text": "Teoria Universal da Física (TUF)"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/ciencia-quiz-1/q10.jpg"
+    }
+  ]
+}

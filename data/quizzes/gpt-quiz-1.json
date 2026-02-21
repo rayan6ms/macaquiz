@@ -1,0 +1,287 @@
+{
+  "id": "gpt-quiz-1",
+  "title": "GPT (deficiently curated) — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Em que ano o Brasil proclamou a República?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1500"
+        },
+        {
+          "id": "B",
+          "text": "1822"
+        },
+        {
+          "id": "C",
+          "text": "1889"
+        },
+        {
+          "id": "D",
+          "text": "1930"
+        },
+        {
+          "id": "E",
+          "text": "1964"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-1/q1.jpg"
+    },
+    {
+      "id": "q2",
+      "prompt": "Qual destas palavras é um substantivo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Rapidamente"
+        },
+        {
+          "id": "B",
+          "text": "Bonito"
+        },
+        {
+          "id": "C",
+          "text": "Correr"
+        },
+        {
+          "id": "D",
+          "text": "Casa"
+        },
+        {
+          "id": "E",
+          "text": "Ontem"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-1/q2.jpg"
+    },
+    {
+      "id": "q3",
+      "prompt": "Qual personagem vive em uma “casa de abacaxi” no fundo do mar?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Nemo"
+        },
+        {
+          "id": "B",
+          "text": "Bob Esponja"
+        },
+        {
+          "id": "C",
+          "text": "Mickey"
+        },
+        {
+          "id": "D",
+          "text": "Shrek"
+        },
+        {
+          "id": "E",
+          "text": "Pato Donald"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-1/q3.jpg"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual é o planeta mais próximo do Sol?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Vênus"
+        },
+        {
+          "id": "B",
+          "text": "Marte"
+        },
+        {
+          "id": "C",
+          "text": "Mercúrio"
+        },
+        {
+          "id": "D",
+          "text": "Júpiter"
+        },
+        {
+          "id": "E",
+          "text": "Saturno"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-1/q4.jpg"
+    },
+    {
+      "id": "q5",
+      "prompt": "Quantos jogadores um time de futebol tem em campo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "9"
+        },
+        {
+          "id": "B",
+          "text": "10"
+        },
+        {
+          "id": "C",
+          "text": "11"
+        },
+        {
+          "id": "D",
+          "text": "12"
+        },
+        {
+          "id": "E",
+          "text": "7"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-1/q5.jpg"
+    },
+    {
+      "id": "q6",
+      "prompt": "Qual é o maior oceano do mundo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Atlântico"
+        },
+        {
+          "id": "B",
+          "text": "Índico"
+        },
+        {
+          "id": "C",
+          "text": "Ártico"
+        },
+        {
+          "id": "D",
+          "text": "Pacífico"
+        },
+        {
+          "id": "E",
+          "text": "Antártico"
+        }
+      ],
+      "correctOptionId": "D",
+      "image": "/images/quizzes/gpt-quiz-1/q6.jpg"
+    },
+    {
+      "id": "q7",
+      "prompt": "A água ferve, ao nível do mar, em aproximadamente:",
+      "options": [
+        {
+          "id": "A",
+          "text": "50°C"
+        },
+        {
+          "id": "B",
+          "text": "80°C"
+        },
+        {
+          "id": "C",
+          "text": "100°C"
+        },
+        {
+          "id": "D",
+          "text": "120°C"
+        },
+        {
+          "id": "E",
+          "text": "90°C"
+        }
+      ],
+      "correctOptionId": "C",
+      "image": "/images/quizzes/gpt-quiz-1/q7.jpg"
+    },
+    {
+      "id": "q8",
+      "prompt": "Quem escreveu “Dom Casmurro”?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Machado de Assis"
+        },
+        {
+          "id": "B",
+          "text": "Clarice Lispector"
+        },
+        {
+          "id": "C",
+          "text": "José de Alencar"
+        },
+        {
+          "id": "D",
+          "text": "Carlos Drummond de Andrade"
+        },
+        {
+          "id": "E",
+          "text": "Jorge Amado"
+        }
+      ],
+      "correctOptionId": "A",
+      "image": "/images/quizzes/gpt-quiz-1/q8.jpg"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual é o gás mais abundante na atmosfera terrestre?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Oxigênio"
+        },
+        {
+          "id": "B",
+          "text": "Nitrogênio"
+        },
+        {
+          "id": "C",
+          "text": "Gás carbônico"
+        },
+        {
+          "id": "D",
+          "text": "Hélio"
+        },
+        {
+          "id": "E",
+          "text": "Hidrogênio"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-1/q9.jpg"
+    },
+    {
+      "id": "q10",
+      "prompt": "Qual é o símbolo químico do oxigênio?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ox"
+        },
+        {
+          "id": "B",
+          "text": "O"
+        },
+        {
+          "id": "C",
+          "text": "Og"
+        },
+        {
+          "id": "D",
+          "text": "Xo"
+        },
+        {
+          "id": "E",
+          "text": "Oo"
+        }
+      ],
+      "correctOptionId": "B",
+      "image": "/images/quizzes/gpt-quiz-1/q10.jpg"
+    }
+  ]
+}

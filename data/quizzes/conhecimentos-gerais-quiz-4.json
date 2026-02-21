@@ -1,0 +1,547 @@
+{
+  "id": "conhecimentos-gerais-quiz-4",
+  "title": "Conhecimentos gerais (Toda Matéria) — Jogo 4",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q61",
+      "prompt": "Em que oceano fica Madagascar?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Oceano Índico"
+        },
+        {
+          "id": "B",
+          "text": "Oceano Antártico"
+        },
+        {
+          "id": "C",
+          "text": "Oceano Atlântico"
+        },
+        {
+          "id": "D",
+          "text": "Oceano Pacífico"
+        },
+        {
+          "id": "E",
+          "text": "Oceano Ártico"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q62",
+      "prompt": "Que artista é conhecido como um dos expoentes máximos do Ready-Mades ?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pablo Picasso"
+        },
+        {
+          "id": "B",
+          "text": "Salvador Dalí"
+        },
+        {
+          "id": "C",
+          "text": "Marcel Duchamp"
+        },
+        {
+          "id": "D",
+          "text": "Van Gogh"
+        },
+        {
+          "id": "E",
+          "text": "Leonardo da Vinci"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q63",
+      "prompt": "Qual o metal cujo símbolo químico é o Au?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Cobre"
+        },
+        {
+          "id": "B",
+          "text": "Prata"
+        },
+        {
+          "id": "C",
+          "text": "Mercúrio"
+        },
+        {
+          "id": "D",
+          "text": "Ouro"
+        },
+        {
+          "id": "E",
+          "text": "Manganês"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q64",
+      "prompt": "Em que século o continente europeu foi devastado pela peste bubônica?",
+      "options": [
+        {
+          "id": "A",
+          "text": "No século X"
+        },
+        {
+          "id": "B",
+          "text": "No século XI"
+        },
+        {
+          "id": "C",
+          "text": "No século XII"
+        },
+        {
+          "id": "D",
+          "text": "No século XIII"
+        },
+        {
+          "id": "E",
+          "text": "No século XIV"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q65",
+      "prompt": "Quem viveu, segundo a Bíblia, 969 anos?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Jesus Cristo"
+        },
+        {
+          "id": "B",
+          "text": "Noé"
+        },
+        {
+          "id": "C",
+          "text": "Matusalém"
+        },
+        {
+          "id": "D",
+          "text": "Benjamim"
+        },
+        {
+          "id": "E",
+          "text": "Abel"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q66",
+      "prompt": "Em que cidade ocorreu a Eco-92, a Conferência das Nações Unidas sobre ambiente e desenvolvimento?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Buenos Aires"
+        },
+        {
+          "id": "B",
+          "text": "Rio de Janeiro"
+        },
+        {
+          "id": "C",
+          "text": "Montevidéu"
+        },
+        {
+          "id": "D",
+          "text": "Assunção"
+        },
+        {
+          "id": "E",
+          "text": "Caracas"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q67",
+      "prompt": "Quem pintou o teto da capela sistina?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Michelangelo"
+        },
+        {
+          "id": "B",
+          "text": "Leonardo da Vinci"
+        },
+        {
+          "id": "C",
+          "text": "Rafael"
+        },
+        {
+          "id": "D",
+          "text": "Sandro Botticelli"
+        },
+        {
+          "id": "E",
+          "text": "Donatello"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q68",
+      "prompt": "Quantos graus são necessários para que dois ângulos sejam complementares?",
+      "options": [
+        {
+          "id": "A",
+          "text": "45"
+        },
+        {
+          "id": "B",
+          "text": "60"
+        },
+        {
+          "id": "C",
+          "text": "90"
+        },
+        {
+          "id": "D",
+          "text": "180"
+        },
+        {
+          "id": "E",
+          "text": "360"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q69",
+      "prompt": "Quem foi o criador da tragédia grega?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Homero"
+        },
+        {
+          "id": "B",
+          "text": "Eurípedes"
+        },
+        {
+          "id": "C",
+          "text": "Plutarco"
+        },
+        {
+          "id": "D",
+          "text": "Ésquilo"
+        },
+        {
+          "id": "E",
+          "text": "Sófocles"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q70",
+      "prompt": "Jim Morrison era vocalista de que grupo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "The Police"
+        },
+        {
+          "id": "B",
+          "text": "The Doors"
+        },
+        {
+          "id": "C",
+          "text": "Pink Floyd"
+        },
+        {
+          "id": "D",
+          "text": "Nirvana"
+        },
+        {
+          "id": "E",
+          "text": "AC/DC"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q71",
+      "prompt": "Qual destas obras arquitetônicas brasileiras é uma das Sete Maravilhas do Mundo Moderno?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Elevador Lacerda"
+        },
+        {
+          "id": "B",
+          "text": "Cristo Redentor"
+        },
+        {
+          "id": "C",
+          "text": "Estação da Luz"
+        },
+        {
+          "id": "D",
+          "text": "One Tower"
+        },
+        {
+          "id": "E",
+          "text": "Palácio da Alvorada"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q72",
+      "prompt": "Em que ano e quem foi eleito o primeiro presidente do Brasil?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1891, Deodoro da Fonseca"
+        },
+        {
+          "id": "B",
+          "text": "1890, Floriano Peixoto"
+        },
+        {
+          "id": "C",
+          "text": "1889, Hermes da Fonseca"
+        },
+        {
+          "id": "D",
+          "text": "1930, Getúlio Vargas"
+        },
+        {
+          "id": "E",
+          "text": "1822, Deodoro da Fonseca"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q73",
+      "prompt": "As obras Abaporu, Operários e Antropofagia foram pintadas por qual artista brasileiro?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Di Cavalcanti"
+        },
+        {
+          "id": "B",
+          "text": "Anita Malfatti"
+        },
+        {
+          "id": "C",
+          "text": "Candido Potinari"
+        },
+        {
+          "id": "D",
+          "text": "Tarsila do Amaral"
+        },
+        {
+          "id": "E",
+          "text": "Romero Britto"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q74",
+      "prompt": "Em que país nasceu Clarice Lispector?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Portugal"
+        },
+        {
+          "id": "B",
+          "text": "Rússia"
+        },
+        {
+          "id": "C",
+          "text": "Brasil"
+        },
+        {
+          "id": "D",
+          "text": "Ucrânia"
+        },
+        {
+          "id": "E",
+          "text": "França"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q75",
+      "prompt": "Complete o provérbio “A cavalo dado …”",
+      "options": [
+        {
+          "id": "A",
+          "text": "sai caro"
+        },
+        {
+          "id": "B",
+          "text": "tem medo de água fria"
+        },
+        {
+          "id": "C",
+          "text": "não se olha o rabo"
+        },
+        {
+          "id": "D",
+          "text": "bonito lhe parece"
+        },
+        {
+          "id": "E",
+          "text": "não se olha os dentes"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q76",
+      "prompt": "Quais dos órgãos abaixo pertencem ao sistema respiratório?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Laringe e traqueia"
+        },
+        {
+          "id": "B",
+          "text": "Pulmões e faringe"
+        },
+        {
+          "id": "C",
+          "text": "Esôfago e brônquios"
+        },
+        {
+          "id": "D",
+          "text": "Tireoide e hipófise"
+        },
+        {
+          "id": "E",
+          "text": "Pâncreas e vasos sanguíneos"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q77",
+      "prompt": "O que é filantropo?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pessoa que tem excesso de confiança"
+        },
+        {
+          "id": "B",
+          "text": "Pessoa egoísta"
+        },
+        {
+          "id": "C",
+          "text": "Pessoa que pratica a caridade"
+        },
+        {
+          "id": "D",
+          "text": "Canto gregoriano"
+        },
+        {
+          "id": "E",
+          "text": "Poema de quatro versos"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q78",
+      "prompt": "Em que ano e onde aconteceu o maior acidente aéreo da história do Brasil?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Ano 2007, em São Paulo"
+        },
+        {
+          "id": "B",
+          "text": "Ano 2006, no Mato Grosso"
+        },
+        {
+          "id": "C",
+          "text": "Ano 1982, no Ceará"
+        },
+        {
+          "id": "D",
+          "text": "Ano 1996, em São Paulo"
+        },
+        {
+          "id": "E",
+          "text": "Ano 1952, na Floresta Amazônica"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q79",
+      "prompt": "Duas das afirmações abaixo estão erradas:",
+      "options": [
+        {
+          "id": "A",
+          "text": "1 e 2"
+        },
+        {
+          "id": "B",
+          "text": "2 e 3"
+        },
+        {
+          "id": "C",
+          "text": "5 e 4"
+        },
+        {
+          "id": "D",
+          "text": "1 e 3"
+        },
+        {
+          "id": "E",
+          "text": "2 e 5"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q80",
+      "prompt": "Qual das alternativas contém apenas vacinas contra a covid-19?",
+      "options": [
+        {
+          "id": "A",
+          "text": "VIP/VOP e AstraZeneca"
+        },
+        {
+          "id": "B",
+          "text": "CoronaVac e AstraZeneca"
+        },
+        {
+          "id": "C",
+          "text": "HPV e BioNTech"
+        },
+        {
+          "id": "D",
+          "text": "Pentavalente (DTPa) e Sputnik V"
+        },
+        {
+          "id": "E",
+          "text": "Rotavírus e CoronaVac"
+        }
+      ],
+      "correctOptionId": "B"
+    }
+  ]
+}

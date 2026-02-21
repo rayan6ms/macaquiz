@@ -1,0 +1,260 @@
+{
+  "id": "deuses-quiz-8",
+  "title": "Quizur - Mitologia Grega — Jogo 7",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Os filhos de Nix representavam:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Apenas deuses"
+        },
+        {
+          "id": "B",
+          "text": "Gigantes"
+        },
+        {
+          "id": "C",
+          "text": "Conceitos abstratos"
+        },
+        {
+          "id": "D",
+          "text": "Humanos"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q2",
+      "prompt": "Érebo representa:",
+      "options": [
+        {
+          "id": "A",
+          "text": "As trevas"
+        },
+        {
+          "id": "B",
+          "text": "A luz"
+        },
+        {
+          "id": "C",
+          "text": "O amor"
+        },
+        {
+          "id": "D",
+          "text": "A vida"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q3",
+      "prompt": "Quem criou Pandora?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Hefesto"
+        },
+        {
+          "id": "B",
+          "text": "Zeus"
+        },
+        {
+          "id": "C",
+          "text": "Hermes"
+        },
+        {
+          "id": "D",
+          "text": "Atena"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q4",
+      "prompt": "Pandora abriu:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Um jarro"
+        },
+        {
+          "id": "B",
+          "text": "Uma caixa"
+        },
+        {
+          "id": "C",
+          "text": "Um portal"
+        },
+        {
+          "id": "D",
+          "text": "Um templo"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q5",
+      "prompt": "O último elemento que restou no jarro de Pandora:",
+      "options": [
+        {
+          "id": "A",
+          "text": "A dor"
+        },
+        {
+          "id": "B",
+          "text": "A morte"
+        },
+        {
+          "id": "C",
+          "text": "O ódio"
+        },
+        {
+          "id": "D",
+          "text": "A esperança"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q6",
+      "prompt": "Deus do pânico:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Pan"
+        },
+        {
+          "id": "B",
+          "text": "Ares"
+        },
+        {
+          "id": "C",
+          "text": "Dionísio"
+        },
+        {
+          "id": "D",
+          "text": "Hermes"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q7",
+      "prompt": "Caríbdis causava:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Tempestades"
+        },
+        {
+          "id": "B",
+          "text": "Erupções"
+        },
+        {
+          "id": "C",
+          "text": "Redemoinhos"
+        },
+        {
+          "id": "D",
+          "text": "Terremotos"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q8",
+      "prompt": "O rio do esquecimento no submundo:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Lete"
+        },
+        {
+          "id": "B",
+          "text": "Estige"
+        },
+        {
+          "id": "C",
+          "text": "Flegetonte"
+        },
+        {
+          "id": "D",
+          "text": "Aqueronte"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q9",
+      "prompt": "Os deuses juravam pelo rio:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Aqueronte"
+        },
+        {
+          "id": "B",
+          "text": "Estige"
+        },
+        {
+          "id": "C",
+          "text": "Cócito"
+        },
+        {
+          "id": "D",
+          "text": "Lete"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q10",
+      "prompt": "A mitologia grega influenciou fortemente:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Apenas a literatura"
+        },
+        {
+          "id": "B",
+          "text": "Apenas a arte"
+        },
+        {
+          "id": "C",
+          "text": "Apenas a religião"
+        },
+        {
+          "id": "D",
+          "text": "A cultura ocidental"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q11",
+      "prompt": "(Bônus) Os deuses primordiais surgiram do:",
+      "options": [
+        {
+          "id": "A",
+          "text": "Caos"
+        },
+        {
+          "id": "B",
+          "text": "Érebo"
+        },
+        {
+          "id": "C",
+          "text": "Olimpo"
+        },
+        {
+          "id": "D",
+          "text": "Tártaro"
+        }
+      ],
+      "correctOptionId": "A"
+    }
+  ]
+}

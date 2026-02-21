@@ -6,16 +6,34 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:ci": "npm run lint && npm run test && npm run check:content-drift && npm run build",
+    "smoke:socket": "node scripts/smoke-socket.mjs",
+    "smoke:multiplayer": "node scripts/smoke-multiplayer.mjs",
+    "smoke": "npm run smoke:socket && npm run smoke:multiplayer",
+    "check:content-drift": "node scripts/check-content-drift.mjs",
+    "load:rooms": "node scripts/load-rooms.mjs",
+    "perf:gate": "node scripts/perf-gate.mjs",
+    "perf:check": "LOAD_REPORT_PATH=artifacts/perf/load-report.json node scripts/load-rooms.mjs && PERF_REPORT_PATH=artifacts/perf/load-report.json node scripts/perf-gate.mjs",
+    "a11y:check": "node scripts/a11y-check.mjs",
+    "bench:quiz-api": "node scripts/bench-quiz-api.mjs",
+    "migrate:quizzes": "node scripts/migrate-quizzes.mjs",
+    "migrate:quiz-images": "node scripts/migrate-quiz-images.mjs"
   },
   "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
     "@tsparticles/confetti": "^3.9.1",
     "@tsparticles/engine": "^3.9.1",
     "clsx": "^2.1.1",
     "next": "16.1.1",
+    "qrcode.react": "^4.2.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-icons": "^5.5.0",
+    "redis": "^4.7.1",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3"
   },
@@ -24,10 +42,13 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "axe-core": "^4.11.0",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
+    "jsdom": "^26.1.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.0.18"
   }
 }

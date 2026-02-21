@@ -1,0 +1,277 @@
+{
+  "id": "geografia-quiz-1",
+  "title": "Racha Cuca - geografia — Jogo 1",
+  "version": 2,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "Qual é a capital do Acre?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Rio Branco"
+        },
+        {
+          "id": "B",
+          "text": "Amazonia"
+        },
+        {
+          "id": "C",
+          "text": "Acre"
+        },
+        {
+          "id": "D",
+          "text": "Rondonia"
+        },
+        {
+          "id": "E",
+          "text": "Macapá"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q2",
+      "prompt": "Qual desses Países não é Europeu?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Macedonia"
+        },
+        {
+          "id": "B",
+          "text": "Espanha"
+        },
+        {
+          "id": "C",
+          "text": "Grecia"
+        },
+        {
+          "id": "D",
+          "text": "Casaquistão"
+        },
+        {
+          "id": "E",
+          "text": "Polonia"
+        }
+      ],
+      "correctOptionId": "D"
+    },
+    {
+      "id": "q3",
+      "prompt": "O Brasil é de que continente?",
+      "options": [
+        {
+          "id": "A",
+          "text": "America do norte"
+        },
+        {
+          "id": "B",
+          "text": "America do sul"
+        },
+        {
+          "id": "C",
+          "text": "America central"
+        },
+        {
+          "id": "D",
+          "text": "Europa"
+        },
+        {
+          "id": "E",
+          "text": "Asia"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q4",
+      "prompt": "Qual desses não é ilha?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Madagasgar"
+        },
+        {
+          "id": "B",
+          "text": "Indonesia"
+        },
+        {
+          "id": "C",
+          "text": "Barbados"
+        },
+        {
+          "id": "D",
+          "text": "Bermudas"
+        },
+        {
+          "id": "E",
+          "text": "Libia"
+        }
+      ],
+      "correctOptionId": "E"
+    },
+    {
+      "id": "q5",
+      "prompt": "Qual a capital da Guatemala?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Guatemala"
+        },
+        {
+          "id": "B",
+          "text": "La paz"
+        },
+        {
+          "id": "C",
+          "text": "São tome"
+        },
+        {
+          "id": "D",
+          "text": "Porto pricipe"
+        },
+        {
+          "id": "E",
+          "text": "Gidade da Guatemala"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q6",
+      "prompt": "Qual desses países não é africano?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Egito"
+        },
+        {
+          "id": "B",
+          "text": "Madagascar"
+        },
+        {
+          "id": "C",
+          "text": "Arábia Saudita"
+        },
+        {
+          "id": "D",
+          "text": "Africa do sul"
+        },
+        {
+          "id": "E",
+          "text": "Ruanda"
+        }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "q7",
+      "prompt": "Quantos países tem a América? (todas juntas)",
+      "options": [
+        {
+          "id": "A",
+          "text": "40"
+        },
+        {
+          "id": "B",
+          "text": "37"
+        },
+        {
+          "id": "C",
+          "text": "96"
+        },
+        {
+          "id": "D",
+          "text": "75"
+        },
+        {
+          "id": "E",
+          "text": "23"
+        }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "q8",
+      "prompt": "Qual a base do sistema capitalista?",
+      "options": [
+        {
+          "id": "A",
+          "text": "lucro"
+        },
+        {
+          "id": "B",
+          "text": "null"
+        },
+        {
+          "id": "C",
+          "text": "null"
+        },
+        {
+          "id": "D",
+          "text": "null"
+        },
+        {
+          "id": "E",
+          "text": "null"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q9",
+      "prompt": "Qual a capital do México?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Cidade do México"
+        },
+        {
+          "id": "B",
+          "text": "Espanho"
+        },
+        {
+          "id": "C",
+          "text": "Del México"
+        },
+        {
+          "id": "D",
+          "text": "Mexicali"
+        },
+        {
+          "id": "E",
+          "text": "Tihuana"
+        }
+      ],
+      "correctOptionId": "A"
+    },
+    {
+      "id": "q10",
+      "prompt": "Além da Turquia, qual outro país está presente em dois continentes?",
+      "options": [
+        {
+          "id": "A",
+          "text": "null"
+        },
+        {
+          "id": "B",
+          "text": "null"
+        },
+        {
+          "id": "C",
+          "text": "null"
+        },
+        {
+          "id": "D",
+          "text": "Rússia"
+        },
+        {
+          "id": "E",
+          "text": "null"
+        }
+      ],
+      "correctOptionId": "D"
+    }
+  ]
+}
