@@ -1,0 +1,14 @@
+{
+  "title": "Browser Fixture Quiz",
+  "questions": [
+    {
+      "id": "q1",
+      "title": "Which color is the browser fixture answer?",
+      "options": {
+        "A": "Blue",
+        "B": "Green"
+      },
+      "correct": "A"
+    }
+  ]
+}

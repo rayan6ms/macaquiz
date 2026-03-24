@@ -76,13 +76,6 @@ export function I18nProvider({
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    document.documentElement.lang = getDocumentLang(locale);
-    document.cookie = buildLocaleCookie(locale);
-  }, [locale]);
-
-  useEffect(() => {
     const storedLocale = readStoredLocale();
     if (storedLocale === initialLocale) return;
     let cancelled = false;
@@ -95,6 +88,13 @@ export function I18nProvider({
       cancelled = true;
     };
   }, [initialLocale]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    document.documentElement.lang = getDocumentLang(locale);
+    document.cookie = buildLocaleCookie(locale);
+  }, [locale]);
 
   const setLocale = useCallback(
     (next: Locale, options?: SetLocaleOptions) => {

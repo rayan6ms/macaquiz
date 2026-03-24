@@ -10,6 +10,16 @@ jobs:
   quality-gates:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout
@@ -24,17 +34,33 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: npm run test
+      - name: Coverage
+        run: npm run test:coverage
 
       - name: Canonical content drift check
         run: npm run check:content-drift
 
       - name: Build
         run: npm run build
+
+      - name: Browser E2E
+        env:
+          REDIS_URL: redis://127.0.0.1:6379
+        run: npm run test:e2e
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          if-no-files-found: error
 
       - name: Smoke checks
         run: |
@@ -59,7 +85,7 @@ jobs:
             exit 1
           fi
 
-          A11Y_BASE_URL=http://127.0.0.1:31001 npm run a11y:check
+          A11Y_BASE_URL=http://127.0.0.1:31001 A11Y_ROUTES=/,/join,/create,/account,/profile,/add,/room/ABCD npm run a11y:check
           npm run smoke
           LOAD_PROFILE=all LOAD_MANY_ROOMS=3 LOAD_MANY_PLAYERS_PER_ROOM=4 LOAD_FANOUT_PLAYERS_PER_ROOM=10 LOAD_RECONNECT_ROOMS=2 LOAD_RECONNECT_PLAYERS_PER_ROOM=6 LOAD_RECONNECT_BURST_SIZE=3 LOAD_REPORT_PATH=/tmp/load-report.json npm run load:rooms
           PERF_REPORT_PATH=/tmp/load-report.json npm run perf:gate

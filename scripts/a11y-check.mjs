@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 const baseUrl = process.env.A11Y_BASE_URL ?? "http://127.0.0.1:31001";
 const routes = (process.env.A11Y_ROUTES
   ? process.env.A11Y_ROUTES.split(",").map((value) => value.trim())
-  : ["/", "/join", "/create", "/room/ZZZZ"]
+  : ["/", "/join", "/create", "/account", "/profile", "/add", "/room/ABCD"]
 ).filter(Boolean);
 
 if (routes.length === 0) {

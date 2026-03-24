@@ -469,7 +469,13 @@ export default function AddPage() {
 
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as ParsedQuiz;
+      let parsed: ParsedQuiz;
+      try {
+        parsed = JSON.parse(text) as ParsedQuiz;
+      } catch {
+        setQuizError(t("add.error.invalidJson"));
+        return;
+      }
       if (!Array.isArray(parsed.questions) || parsed.questions.length === 0) {
         setQuizError(t("add.error.questionsRequired"));
         return;

@@ -225,9 +225,7 @@ describe("quiz content source unification", () => {
     expect(persisted.version).toBe(2);
     expect(persisted.questions[0]?.prompt).toBe("Pergunta criada pelo builder");
     expect(persisted.questions[0]?.correctOptionId).toBe("A");
-    expect(persisted.questions[0]?.image).toBe(
-      `/images/quizzes/${canonicalQuizId}/q1.jpg`
-    );
+    expect(persisted.questions[0]?.image).toBeUndefined();
 
     const quizzesResponse = await quizListRoute.GET();
     expect(quizzesResponse.status).toBe(200);

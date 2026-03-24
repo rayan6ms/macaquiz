@@ -720,7 +720,11 @@ export async function POST(req: Request) {
     ...normalized.quiz,
     questions: normalized.quiz.questions.map((question, index) => ({
       ...question,
-      image: canonicalImageWebPath(normalized.canonicalQuizId, question, index),
+      ...(imageUploadResult.files.has(index)
+        ? {
+            image: canonicalImageWebPath(normalized.canonicalQuizId, question, index),
+          }
+        : {}),
     })),
   };
 
