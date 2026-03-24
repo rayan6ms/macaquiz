@@ -4,6 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ProfilePage from "../../src/app/profile/page";
+import { mockNextNavigation, resetMockNextNavigation } from "../helpers/nextNavigation";
 import { renderWithProviders } from "../helpers/render";
 
 const socketState = vi.hoisted(() => ({
@@ -54,6 +55,8 @@ function buildHistory(matches: Array<Record<string, unknown>>) {
 describe("ProfilePage", () => {
   beforeEach(() => {
     socketState.reset();
+    resetMockNextNavigation();
+    mockNextNavigation();
   });
 
   it("loads profile and history together and renders recent matches", async () => {
@@ -92,6 +95,7 @@ describe("ProfilePage", () => {
     renderWithProviders(<ProfilePage />);
 
     expect(await screen.findByDisplayValue("Sky")).toBeInTheDocument();
+    expect(screen.getAllByText("Azure")).toHaveLength(2);
     expect(screen.getByText("Identity type: authenticated")).toBeInTheDocument();
     expect(screen.getByText("Animals")).toBeInTheDocument();
     const row = screen.getByRole("row", { name: /Animals/ });
@@ -156,16 +160,38 @@ describe("ProfilePage", () => {
     const displayNameInput = await screen.findByDisplayValue("Sky");
     await user.clear(displayNameInput);
     await user.type(displayNameInput, "Riley");
-    await user.selectOptions(screen.getByDisplayValue("macaw-blue"), "macaw-green");
+    await user.click(screen.getByRole("radio", { name: "macaw-green" }));
     await user.selectOptions(screen.getByDisplayValue("en-US"), "pt-BR");
     await user.click(screen.getByRole("button", { name: "Save profile" }));
 
     expect(await screen.findByText("Profile updated.")).toBeInTheDocument();
     expect(socketState.setStoredNickname).toHaveBeenCalledWith("Riley");
     expect(screen.getByDisplayValue("Riley")).toBeInTheDocument();
+    expect(screen.getAllByText("Canopy")).toHaveLength(2);
     await waitFor(() => {
       expect(document.documentElement.lang).toBe("pt-BR");
     });
+  });
+
+  it("shows the account-created handoff message when redirected from registration", async () => {
+    mockNextNavigation({ searchParams: { welcome: "account-created" } });
+
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === "/api/player/profile" && (!init?.method || init.method === "GET")) {
+        return new Response(JSON.stringify({ ok: true, profile: buildProfile() }));
+      }
+      if (url === "/api/player/history?limit=25") {
+        return new Response(JSON.stringify(buildHistory([])));
+      }
+      return new Response(JSON.stringify({ ok: false }), { status: 404 });
+    });
+
+    renderWithProviders(<ProfilePage />);
+
+    expect(
+      await screen.findByText("Account created. Finish your profile and pick an avatar.")
+    ).toBeInTheDocument();
   });
 
   it("renders the empty-state message when there is no match history", async () => {

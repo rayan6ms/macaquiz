@@ -4,6 +4,7 @@ import type { QuizV2 } from "../../src/lib/quizzes/types";
 import { ALL_ANSWERED_GRACE_MS, DISCONNECT_GRACE_MS } from "../../src/lib/rooms/config";
 import {
   assignPlayerTeam,
+  banPlayer,
   clearAnswer,
   createRoom,
   getRevealResults,
@@ -11,6 +12,7 @@ import {
   getRoomState,
   getSession,
   joinRoom,
+  kickPlayer,
   pauseGame,
   reconnectSession,
   reviewJoinRequest,
@@ -294,6 +296,33 @@ describe("room engine correctness", () => {
     expect(revealResults?.byPlayer[room.playerIds[0]]?.pointsEarned).toBeGreaterThan(0);
     expect(revealResults?.byPlayer[room.playerIds[1]]?.isCorrect).toBe(false);
     expect(revealResults?.byPlayer[room.playerIds[1]]?.pointsEarned).toBe(0);
+  });
+
+  it("allows kicked players to rejoin with the same token", async () => {
+    const room = await createRoomWithPlayers(2);
+
+    const kicked = await kickPlayer(room.code, room.hostId, room.playerIds[1]);
+    expect(kicked.ok).toBe(true);
+
+    const rejoin = await joinRoom(room.code, room.playerTokens[1], "Player 1");
+    expect(rejoin.ok).toBe(true);
+  });
+
+  it("blocks banned players from rejoining with the same token", async () => {
+    const room = await createRoomWithPlayers(2);
+
+    const banned = await banPlayer(room.code, room.hostId, room.playerIds[1]);
+    expect(banned.ok).toBe(true);
+
+    const rejoin = await joinRoom(room.code, room.playerTokens[1], "Player 1");
+    expect(rejoin.ok).toBe(false);
+    if (rejoin.ok) {
+      throw new Error("Expected banned player rejoin to fail");
+    }
+    expect(rejoin.error).toMatchObject({
+      code: "FORBIDDEN",
+      message: "You have been banned from this room.",
+    });
   });
 
   it("rejects answers after question timeout", async () => {

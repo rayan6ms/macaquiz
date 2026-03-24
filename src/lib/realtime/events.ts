@@ -49,6 +49,10 @@ export type ClientToServerEvents = {
     payload: { code: RoomCode; playerId: string },
     ack?: (res: RoomAck) => void
   ) => void;
+  "room:ban": (
+    payload: { code: RoomCode; playerId: string },
+    ack?: (res: RoomAck) => void
+  ) => void;
   "room:ping": (payload: Record<string, never>) => void;
 
   "player:updateNickname": (
@@ -132,11 +136,11 @@ export type ServerToClientEvents = {
     isCorrect: boolean;
   }) => void;
   "leaderboard:update": (payload: {
-    topN: Array<{ playerId: string; nickname: string; score: number }>;
+    topN: Array<{ playerId: string; nickname: string; avatar: string; score: number }>;
     you: { rank: number; score: number } | null;
     teamTopN?: Array<{ teamId: TeamId; teamName: string; score: number }>;
     yourTeam?: { teamId: TeamId; teamName: string; rank: number; score: number } | null;
-    full?: Array<{ playerId: string; nickname: string; score: number }>;
+    full?: Array<{ playerId: string; nickname: string; avatar: string; score: number }>;
   }) => void;
   "game:finished": (payload: {
     podium: Array<{ playerId: string; nickname: string; score: number }>;

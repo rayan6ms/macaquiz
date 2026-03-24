@@ -49,6 +49,8 @@ function createPersistedRoom(overrides?: Partial<PersistedRoom>): PersistedRoom 
       inviteCode: null,
       hostApprovalRequired: false,
       pendingJoinRequests: {},
+      bannedPlayerIds: [],
+      bannedTokens: [],
       teamModeEnabled: false,
       teamCount: 2,
       lastPoints: {},
@@ -185,8 +187,8 @@ async function loadRedisStore(mockClient: ReturnType<typeof createMockRedisClien
   vi.resetModules();
   createClientMock.mockReset();
   createClientMock.mockReturnValue(mockClient);
-  const module = await import("../../src/lib/rooms/store/redisStore");
-  return module.createRedisStore("redis://example.test");
+  const redisStoreModule = await import("../../src/lib/rooms/store/redisStore");
+  return redisStoreModule.createRedisStore("redis://example.test");
 }
 
 describe("redis room store", () => {

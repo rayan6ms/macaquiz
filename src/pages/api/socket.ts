@@ -15,6 +15,7 @@ import type {
 import {
   advanceGame,
   assignPlayerTeam,
+  banPlayer,
   clearAnswer,
   createRoom,
   endGame,
@@ -321,6 +322,23 @@ async function bindPlayerSocketsToRoom(
   }
 }
 
+async function unbindPlayerSocketsFromRoom(
+  io: IOServer<ClientToServerEvents, ServerToClientEvents>,
+  roomCode: string,
+  playerId: string,
+  reason?: RoomError
+) {
+  const sockets = await io.in(roomCode).fetchSockets();
+  for (const socket of sockets) {
+    const socketPlayerId = socket.data.playerId as string | undefined;
+    if (socketPlayerId !== playerId) continue;
+    updateSocketRoomMembership(socket, null);
+    if (reason) {
+      socket.emit("room:error", reason);
+    }
+  }
+}
+
 function updateSocketRoomMembership(
   socket: {
     id: string;
@@ -356,6 +374,7 @@ async function emitRoomPlayers(
       [
         player.id,
         player.nickname,
+        player.avatar,
         player.role,
         player.teamId ?? "_",
         player.isHost ? "1" : "0",
@@ -377,6 +396,7 @@ function buildLeaderboard(room: Awaited<ReturnType<typeof getRoomState>>) {
     .map((player) => ({
       playerId: player.id,
       nickname: player.nickname,
+      avatar: player.avatar,
       score: room.game.scores[player.id] ?? 0,
     }))
     .sort((a, b) => b.score - a.score);
@@ -1586,11 +1606,36 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
           emitAndAckRoomError(socket, ack, authRoom.error, "room:kick");
           return;
         }
-        const result = await kickPlayer(authRoom.code, authRoom.playerId, payload?.playerId ?? "");
+        const targetPlayerId = payload?.playerId ?? "";
+        const result = await kickPlayer(authRoom.code, authRoom.playerId, targetPlayerId);
         if (!result.ok) {
           emitAndAckRoomError(socket, ack, result.error, "room:kick");
           return;
         }
+        await unbindPlayerSocketsFromRoom(io, authRoom.code, targetPlayerId, {
+          code: "FORBIDDEN",
+          message: "You were removed from this room by the host.",
+        });
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "room:ban", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckRoomError(socket, ack, authRoom.error, "room:ban");
+          return;
+        }
+        const targetPlayerId = payload?.playerId ?? "";
+        const result = await banPlayer(authRoom.code, authRoom.playerId, targetPlayerId);
+        if (!result.ok) {
+          emitAndAckRoomError(socket, ack, result.error, "room:ban");
+          return;
+        }
+        await unbindPlayerSocketsFromRoom(io, authRoom.code, targetPlayerId, {
+          code: "FORBIDDEN",
+          message: "You were banned from this room by the host.",
+        });
         ack?.(result);
         queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
       });

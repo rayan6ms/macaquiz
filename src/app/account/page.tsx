@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import PlayerAvatar from "../../components/profile/PlayerAvatar";
 import { useI18n } from "../../lib/i18n/provider";
 import { localeFromProfileLanguage } from "../../lib/i18n/localeSync";
 import { getStoredToken, setStoredNickname } from "../../lib/socket/client";
@@ -25,22 +27,35 @@ type SessionPayload = {
 };
 
 export default function AccountPage() {
+  const router = useRouter();
   const { setLocale } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [mode, setMode] = useState<"register" | "login">("register");
   const [loading, setLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [session, setSession] = useState<SessionPayload["session"]>(null);
+  const isRegister = mode === "register";
+  const trimmedEmail = email.trim();
+  const trimmedDisplayName = displayName.trim();
+  const passwordValidationMessage =
+    isRegister && password && (password.length < 8 || password.length > 128)
+      ? "Password must be between 8 and 128 characters."
+      : null;
 
   const loadSession = useCallback(async () => {
-    const response = await fetch("/api/player/session", { cache: "no-store" });
-    const payload = (await response.json()) as SessionPayload;
-    setSession(payload.session ?? null);
-    const language = payload.session?.profile.language;
-    if (language) {
-      setLocale(localeFromProfileLanguage(language), { persistProfile: false });
+    try {
+      const response = await fetch("/api/player/session", { cache: "no-store" });
+      const payload = (await response.json()) as SessionPayload;
+      setSession(payload.session ?? null);
+      const language = payload.session?.profile.language;
+      if (language) {
+        setLocale(localeFromProfileLanguage(language), { persistProfile: false });
+      }
+    } finally {
+      setCheckingSession(false);
     }
   }, [setLocale]);
 
@@ -54,6 +69,11 @@ export default function AccountPage() {
   const title = useMemo(() => (mode === "register" ? "Create account" : "Sign in"), [mode]);
 
   async function submitAuth() {
+    if (passwordValidationMessage) {
+      setMessage(passwordValidationMessage);
+      return;
+    }
+
     setLoading(true);
     setMessage(null);
 
@@ -62,9 +82,9 @@ export default function AccountPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode,
-        email,
+        email: trimmedEmail,
         password,
-        displayName,
+        displayName: trimmedDisplayName,
         playerToken: getStoredToken(),
       }),
     });
@@ -90,7 +110,7 @@ export default function AccountPage() {
         persistProfile: false,
       });
     }
-    setMessage(mode === "register" ? "Account created." : "Signed in.");
+    router.push(mode === "register" ? "/profile?welcome=account-created" : "/profile");
   }
 
   async function signOut() {
@@ -116,88 +136,117 @@ export default function AccountPage() {
 
         <Card className="p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-sky-500">Player account</p>
-          <h1 className="mt-4 text-title font-display text-slate-900">{title}</h1>
+          <h1 className="mt-4 text-title font-display text-slate-900">
+            {session ? "You are signed in" : title}
+          </h1>
           <p className="mt-2 text-body text-slate-600">
-            Accounts keep your profile and match history tied to a persistent identity.
+            {session
+              ? "Your account is ready. Continue in your profile, or sign out if you want to switch identities."
+              : "Accounts keep your profile and match history tied to a persistent identity."}
           </p>
 
-          <div className="mt-6 flex gap-2">
-            <Button
-              variant={mode === "register" ? "primary" : "secondary"}
-              onClick={() => setMode("register")}
-            >
-              Register
-            </Button>
-            <Button
-              variant={mode === "login" ? "primary" : "secondary"}
-              onClick={() => setMode("login")}
-            >
-              Sign in
-            </Button>
-          </div>
-
-          <div className="mt-6 grid gap-4">
-            <label className="grid gap-2 text-sm font-semibold text-slate-700">
-              Email
-              <input
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-                className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-              />
-            </label>
-            <label className="grid gap-2 text-sm font-semibold text-slate-700">
-              Password
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Minimum 8 characters"
-                className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-              />
-            </label>
-            {mode === "register" ? (
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Display name
-                <input
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                  placeholder="How you appear in the game"
-                  className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+          {checkingSession ? (
+            <p className="mt-6 text-sm text-slate-600">Loading...</p>
+          ) : session ? (
+            <div className="mt-6 grid gap-4">
+              <div className="flex items-center gap-4 rounded-[28px] border border-slate-200 bg-[radial-gradient(circle_at_top,_#fff,_#f8fafc,_#e2e8f0)] p-5 shadow-sm">
+                <PlayerAvatar
+                  avatar={session.profile.avatar}
+                  name={session.profile.displayName}
+                  size="lg"
                 />
-              </label>
-            ) : null}
-
-            <Button onClick={submitAuth} disabled={loading || !email || !password}>
-              {loading ? "Please wait..." : mode === "register" ? "Create account" : "Sign in"}
-            </Button>
-
-            {session ? (
-              <Button variant="secondary" onClick={signOut} disabled={loading}>
-                Sign out
-              </Button>
-            ) : null}
-
-            {message ? (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                {message}
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-semibold text-slate-900">
+                    {session.profile.displayName}
+                  </p>
+                  <p className="truncate text-sm text-slate-600">
+                    {session.user?.email ?? "Guest session"}
+                  </p>
+                </div>
               </div>
-            ) : null}
-          </div>
-        </Card>
 
-        {session ? (
-          <Card className="p-6">
-            <h2 className="text-lg font-semibold text-slate-900">Current session</h2>
-            <p className="mt-2 text-sm text-slate-600">Signed in as {session.user?.email}</p>
-            <div className="mt-4 grid gap-2 text-sm text-slate-700">
-              <div>Display name: {session.profile.displayName}</div>
-              <div>Games played: {session.stats.gamesPlayed}</div>
-              <div>Average score: {session.stats.averageScore}</div>
-              <div>Accuracy: {(session.stats.correctAnswerRate * 100).toFixed(1)}%</div>
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={() => router.push("/profile")}>Open profile</Button>
+                <Button variant="secondary" onClick={signOut} disabled={loading}>
+                  Sign out
+                </Button>
+              </div>
             </div>
-          </Card>
-        ) : null}
+          ) : (
+            <>
+              <div className="mt-6 flex gap-2">
+                <Button
+                  variant={mode === "register" ? "primary" : "secondary"}
+                  onClick={() => setMode("register")}
+                >
+                  Register
+                </Button>
+                <Button
+                  variant={mode === "login" ? "primary" : "secondary"}
+                  onClick={() => setMode("login")}
+                >
+                  Sign in
+                </Button>
+              </div>
+
+              <div className="mt-6 grid gap-4">
+                <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                  Email
+                  <input
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@example.com"
+                    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+                  />
+                </label>
+                <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                  Password
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Minimum 8 characters"
+                    minLength={isRegister ? 8 : undefined}
+                    maxLength={128}
+                    aria-invalid={passwordValidationMessage ? true : undefined}
+                    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+                  />
+                </label>
+                {isRegister ? (
+                  <p
+                    className={passwordValidationMessage ? "text-sm text-rose-600" : "text-sm text-slate-500"}
+                  >
+                    Use 8 to 128 characters.
+                  </p>
+                ) : null}
+                {mode === "register" ? (
+                  <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                    Display name
+                    <input
+                      value={displayName}
+                      onChange={(event) => setDisplayName(event.target.value)}
+                      placeholder="How you appear in the game"
+                      className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+                    />
+                  </label>
+                ) : null}
+
+                <Button
+                  onClick={submitAuth}
+                  disabled={loading || !trimmedEmail || !password || Boolean(passwordValidationMessage)}
+                >
+                  {loading ? "Please wait..." : mode === "register" ? "Create account" : "Sign in"}
+                </Button>
+              </div>
+            </>
+          )}
+
+          {message ? (
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              {message}
+            </div>
+          ) : null}
+        </Card>
       </div>
     </main>
   );

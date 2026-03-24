@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoomState } from "../../src/lib/realtime/events";
@@ -76,6 +76,7 @@ function buildActions(room: RoomState | null) {
     leaveRoom: vi.fn(async () => undefined),
     updateNickname: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     kickPlayer: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
+    banPlayer: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     reviewJoinRequest: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     assignTeam: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     selectQuiz: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
@@ -164,6 +165,7 @@ vi.mock("qrcode.react", () => ({
 }));
 
 vi.mock("next/image", () => ({
+  // eslint-disable-next-line @next/next/no-img-element
   default: ({ alt = "", ...props }: { alt?: string; src?: string }) => <img alt={alt} {...props} />,
 }));
 
@@ -251,6 +253,26 @@ describe("RoomPage", () => {
       });
     });
     expect(screen.getByText("Host approval is required before you can join this room.")).toBeInTheDocument();
+  });
+
+  it("shows kick and ban controls for the host and wires the ban action", async () => {
+    const user = userEvent.setup();
+    const banPlayer = vi.fn(async () => ({ ok: true, room: buildRoom() }));
+
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      playerId: "host-1",
+      isHost: true,
+      actions: { banPlayer },
+    });
+
+    await renderRoomPage();
+
+    expect(screen.getByRole("button", { name: "Kick" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ban" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Ban" }));
+
+    expect(banPlayer).toHaveBeenCalledWith("player-1");
   });
 
   it("shows a host-change notice when host ownership moves to the current player", async () => {
@@ -384,6 +406,83 @@ describe("RoomPage", () => {
     await waitFor(() => {
       expect(clearAnswer).toHaveBeenCalledWith(0);
     });
+  });
+
+  it("clears the local submitting state when the question locks before a clear request resolves", async () => {
+    const user = userEvent.setup();
+    let resolveClear: ((value: { ok: false; error: { code: string; message: string } }) => void) | null =
+      null;
+    const answeredRoom = (roomHarness.buildRoom as typeof buildRoom)({
+      game: createGameState({
+        phase: "question",
+        phaseChangeId: 2,
+        currentQuestionIndex: 0,
+        questionCount: 1,
+        answeredBy: ["player-1"],
+        question: {
+          id: "q1",
+          prompt: "Which macaw is blue?",
+          options: [
+            { id: "A", text: "Hyacinth" },
+            { id: "B", text: "Scarlet" },
+          ],
+        },
+      }),
+    });
+    const clearAnswer = vi.fn(
+      () =>
+        new Promise<{ ok: false; error: { code: string; message: string } }>((resolve) => {
+          resolveClear = resolve;
+        })
+    );
+
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      room: answeredRoom,
+      playerId: "player-1",
+      yourAnswer: "A",
+      actions: {
+        clearAnswer: clearAnswer as unknown as ReturnType<typeof buildActions>["clearAnswer"],
+      },
+    });
+
+    const { rerender } = await renderRoomPage();
+    const { default: RoomPage } = await import("../../src/app/room/[code]/page");
+
+    await user.click(screen.getByRole("button", { name: "Clear answer" }));
+
+    expect(await screen.findByText("Submitting your answer...")).toBeInTheDocument();
+
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      room: (roomHarness.buildRoom as typeof buildRoom)({
+        ...answeredRoom,
+        game: createGameState({
+          ...answeredRoom.game,
+          phase: "locked",
+          phaseChangeId: 3,
+          answeredBy: ["player-1"],
+          question: answeredRoom.game.question,
+        }),
+      }),
+      playerId: "player-1",
+      yourAnswer: "A",
+      actions: {
+        clearAnswer: clearAnswer as unknown as ReturnType<typeof buildActions>["clearAnswer"],
+      },
+    });
+    rerender(<RoomPage />);
+
+    await waitFor(() => {
+      expect(screen.queryByText("Submitting your answer...")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      resolveClear?.({
+        ok: false,
+        error: { code: "QUESTION_CLOSED", message: "Question is closed." },
+      });
+    });
+
+    expect(screen.queryByText("Question is closed.")).not.toBeInTheDocument();
   });
 
   it("tracks dirty settings and saves the normalized draft through updateSettings", async () => {

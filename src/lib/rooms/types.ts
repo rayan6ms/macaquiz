@@ -9,6 +9,7 @@ export type TeamId = "A" | "B" | "C" | "D";
 export type PendingJoinRequest = {
   playerId: string;
   nickname: string;
+  avatar: string;
   requestedAt: number;
 };
 
@@ -22,6 +23,7 @@ export type TeamStanding = {
 export type RoomPlayer = {
   id: string;
   nickname: string;
+  avatar: string;
   role: PlayerRole;
   teamId: TeamId | null;
   isHost: boolean;

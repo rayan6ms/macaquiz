@@ -12,6 +12,7 @@ import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import clsx from "clsx";
 import { QRCodeSVG } from "qrcode.react";
+import PlayerAvatar from "../../../components/profile/PlayerAvatar";
 import RoomCodeInput from "../../../components/RoomCodeInput";
 import QuizPicker from "../../../components/QuizPicker";
 import { useToast } from "../../../components/ToastProvider";
@@ -38,11 +39,13 @@ import { useUiPreferences } from "../../../lib/preferences/provider";
 function ScoreRow({
   rank,
   nickname,
+  avatar,
   score,
   highlight,
 }: {
   rank: number;
   nickname: string;
+  avatar?: string;
   score: number;
   highlight?: boolean;
 }) {
@@ -55,6 +58,7 @@ function ScoreRow({
     >
       <div className="flex items-center gap-3">
         <span className="text-xs font-semibold uppercase text-slate-400">{rank}</span>
+        <PlayerAvatar avatar={avatar} name={nickname} size="sm" />
         <span>{nickname}</span>
       </div>
 
@@ -191,6 +195,10 @@ export default function RoomPage() {
   const previousRank = useRef<number | null>(null);
   const pendingRecoverySnapshotVersion = useRef<number | null>(null);
   const answerOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const latestQuestionStateRef = useRef<{
+    phase: RoomState["game"]["phase"];
+    questionIndex: number;
+  } | null>(null);
 
   const isJoined = Boolean(
     room && state.playerId && room.players.some((player) => player.id === state.playerId)
@@ -287,15 +295,22 @@ export default function RoomPage() {
   ]);
 
   useEffect(() => {
+    latestQuestionStateRef.current = room
+      ? {
+        phase: room.game.phase,
+        questionIndex: room.game.currentQuestionIndex,
+      }
+      : null;
+  }, [room]);
+
+  useEffect(() => {
     if (!room) return;
     const phase = room.game.phase;
     if (previousPhase.current !== phase) {
       const label = getPhaseLabel(phase);
       setLiveMessage(t("room.notice.phaseChanged", { phase: label }));
       previousAnnouncedSecond.current = null;
-      if (phase === "countdown" || phase === "question") {
-        setAnswerSubmitting(false);
-      }
+      setAnswerSubmitting(false);
       if (phase === "lobby" || phase === "finished") {
         previousRank.current = null;
         setRankDelta(null);
@@ -414,6 +429,13 @@ export default function RoomPage() {
     }
   }
 
+  async function handleBan(playerId: string) {
+    const res = await actions.banPlayer(playerId);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+    }
+  }
+
   async function handleReviewJoinRequest(playerId: string, approve: boolean) {
     const res = await actions.reviewJoinRequest(playerId, approve);
     if (!res.ok) {
@@ -519,6 +541,13 @@ export default function RoomPage() {
     const res = await actions.submitAnswer(questionIndex, optionId);
     setAnswerSubmitting(false);
     if (!res.ok) {
+      const latestQuestionState = latestQuestionStateRef.current;
+      const questionStillOpen =
+        latestQuestionState?.phase === "question" &&
+        latestQuestionState.questionIndex === questionIndex;
+      if (res.error.code === "QUESTION_CLOSED" && !questionStillOpen) {
+        return;
+      }
       pushToast(res.error.message, "error");
       return;
     }
@@ -532,6 +561,13 @@ export default function RoomPage() {
     const res = await actions.clearAnswer(questionIndex);
     setAnswerSubmitting(false);
     if (!res.ok) {
+      const latestQuestionState = latestQuestionStateRef.current;
+      const questionStillOpen =
+        latestQuestionState?.phase === "question" &&
+        latestQuestionState.questionIndex === questionIndex;
+      if (res.error.code === "QUESTION_CLOSED" && !questionStillOpen) {
+        return;
+      }
       pushToast(res.error.message, "error");
       return;
     }
@@ -562,6 +598,7 @@ export default function RoomPage() {
       .map((player) => ({
         id: player.id,
         nickname: player.nickname,
+        avatar: player.avatar,
         score: scores[player.id] ?? 0,
       }))
       .sort((a, b) => b.score - a.score);
@@ -800,6 +837,7 @@ export default function RoomPage() {
     scoreboard.map((entry) => ({
       playerId: entry.id,
       nickname: entry.nickname,
+      avatar: entry.avatar,
       score: entry.score,
     }));
 
@@ -1114,22 +1152,25 @@ export default function RoomPage() {
                             isYou && "border-slate-300 bg-slate-50"
                           )}
                         >
-                          <div>
-                            <p className="text-sm font-semibold text-slate-900">
-                              {player.nickname}
-                              {isYou ? ` · ${t("room.players.you")}` : ""}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {isRoomHost
-                                ? t("room.players.host")
-                                : player.role === "spectator"
-                                  ? t("room.players.spectator")
-                                  : t("room.players.player")}
-                              {player.teamId
-                                ? ` · ${t("room.players.team", { team: player.teamId })}`
-                                : ""}
-                              {!player.connected ? ` · ${t("room.players.offline")}` : ""}
-                            </p>
+                          <div className="flex items-center gap-3">
+                            <PlayerAvatar avatar={player.avatar} name={player.nickname} size="md" />
+                            <div>
+                              <p className="text-sm font-semibold text-slate-900">
+                                {player.nickname}
+                                {isYou ? ` · ${t("room.players.you")}` : ""}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                {isRoomHost
+                                  ? t("room.players.host")
+                                  : player.role === "spectator"
+                                    ? t("room.players.spectator")
+                                    : t("room.players.player")}
+                                {player.teamId
+                                  ? ` · ${t("room.players.team", { team: player.teamId })}`
+                                  : ""}
+                                {!player.connected ? ` · ${t("room.players.offline")}` : ""}
+                              </p>
+                            </div>
                           </div>
                           <div className="flex items-center gap-2">
                             {isRoomHost ? (
@@ -1162,13 +1203,26 @@ export default function RoomPage() {
                               </select>
                             ) : null}
                             {isHost && !isRoomHost ? (
-                              <button
-                                type="button"
-                                onClick={() => handleKick(player.id)}
-                                className="rounded-full border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-700"
-                              >
-                                {t("room.players.kick")}
-                              </button>
+                              <div className="flex flex-wrap items-center justify-end gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => handleKick(player.id)}
+                                  className="min-h-9 rounded-full border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] text-amber-800 shadow-sm hover:border-amber-300 hover:bg-amber-100"
+                                >
+                                  {t("room.players.kick")}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => handleBan(player.id)}
+                                  className="min-h-9 rounded-full px-3 py-1.5 text-[11px] uppercase tracking-[0.2em]"
+                                >
+                                  {t("room.players.ban")}
+                                </Button>
+                              </div>
                             ) : null}
                           </div>
                         </div>
@@ -1441,13 +1495,20 @@ export default function RoomPage() {
                               key={request.playerId}
                               className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"
                             >
-                              <div>
-                                <p className="text-sm font-semibold text-slate-900">{request.nickname}</p>
-                                <p className="text-xs text-slate-500">
-                                  {t("room.joinRequests.requested", {
-                                    time: new Date(request.requestedAt).toLocaleTimeString(),
-                                  })}
-                                </p>
+                              <div className="flex items-center gap-3">
+                                <PlayerAvatar
+                                  avatar={request.avatar}
+                                  name={request.nickname}
+                                  size="md"
+                                />
+                                <div>
+                                  <p className="text-sm font-semibold text-slate-900">{request.nickname}</p>
+                                  <p className="text-xs text-slate-500">
+                                    {t("room.joinRequests.requested", {
+                                      time: new Date(request.requestedAt).toLocaleTimeString(),
+                                    })}
+                                  </p>
+                                </div>
                               </div>
                               <div className="flex gap-2">
                                 <Button
@@ -1787,6 +1848,7 @@ export default function RoomPage() {
                         key={entry.playerId}
                         rank={idx + 1}
                         nickname={entry.nickname}
+                        avatar={entry.avatar}
                         score={entry.score}
                         highlight={entry.playerId === state.playerId}
                       />
@@ -1836,6 +1898,7 @@ export default function RoomPage() {
                       key={entry.playerId}
                       rank={idx + 1}
                       nickname={entry.nickname}
+                      avatar={entry.avatar}
                       score={entry.score}
                       highlight={entry.playerId === state.playerId}
                     />
@@ -1879,6 +1942,7 @@ export default function RoomPage() {
                       key={entry.id}
                       rank={idx + 1}
                       nickname={entry.nickname}
+                      avatar={entry.avatar}
                       score={entry.score}
                       highlight={entry.id === state.playerId}
                     />

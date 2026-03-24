@@ -38,6 +38,8 @@ function createPersistedRoom(overrides?: Partial<PersistedRoom>): PersistedRoom 
       inviteCode: null,
       hostApprovalRequired: false,
       pendingJoinRequests: {},
+      bannedPlayerIds: [],
+      bannedTokens: [],
       teamModeEnabled: false,
       teamCount: 2,
       lastPoints: {},

@@ -12,6 +12,7 @@ function buildRoom(): RoomState {
       {
         id: "player-1",
         nickname: "Player 1",
+        avatar: "macaw-red",
         role: "player",
         teamId: null,
         isHost: true,
@@ -22,6 +23,7 @@ function buildRoom(): RoomState {
       {
         id: "player-2",
         nickname: "Player 2",
+        avatar: "macaw-blue",
         role: "player",
         teamId: null,
         isHost: false,
@@ -32,6 +34,7 @@ function buildRoom(): RoomState {
       {
         id: "spectator-1",
         nickname: "Spectator",
+        avatar: "macaw-green",
         role: "spectator",
         teamId: null,
         isHost: false,

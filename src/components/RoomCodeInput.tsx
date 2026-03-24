@@ -99,7 +99,7 @@ export default function RoomCodeInput({
   return (
     <div className="grid gap-2">
       <span className="text-sm font-semibold text-slate-700">{resolvedLabel}</span>
-      <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
         {slots.map((slot, index) => (
           <input
             key={`code-${index}`}
@@ -116,7 +116,7 @@ export default function RoomCodeInput({
             inputMode="text"
             maxLength={1}
             aria-label={t("room.codeInput.character", { index: index + 1 })}
-            className="h-14 min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white text-center text-lg font-semibold uppercase tracking-[0.3em] text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-60 sm:w-12 sm:flex-none"
+            className="h-12 w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-0 text-center text-base font-semibold uppercase tracking-[0.2em] text-slate-900 shadow-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-60 sm:h-14 sm:text-lg sm:tracking-[0.3em]"
           />
         ))}
       </div>

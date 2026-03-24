@@ -131,6 +131,29 @@ describe("/api/player/session", () => {
     });
   });
 
+  it("returns a validation error for weak registration passwords", async () => {
+    const route = await getRoute();
+
+    const response = await route.POST(
+      new Request("http://localhost/api/player/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "register",
+          email: "user@example.com",
+          password: "short",
+          playerToken: "token-1",
+        }),
+      }) as unknown as NextRequest
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "WEAK_PASSWORD",
+      error: "Password must be between 8 and 128 characters.",
+    });
+  });
+
   it("supports register and login success flows", async () => {
     const route = await getRoute();
     const registerToken = `register-${randomUUID()}`;

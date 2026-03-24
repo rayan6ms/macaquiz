@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "crypto";
 import { TOKEN_TTL_SECONDS } from "../rooms/config";
 import { roomStore } from "../rooms/store";
 import { identityStore } from "./store";
+import { DEFAULT_AVATAR, PLAYER_AVATARS, type PlayerAvatar } from "./avatars";
 import type {
   CompletedMatchInput,
   IdentitySession,
@@ -13,22 +14,11 @@ import type {
 } from "./types";
 
 const DEFAULT_DISPLAY_NAME = "Player";
-const DEFAULT_AVATAR = "macaw-red";
 const DEFAULT_LANGUAGE = "en-US";
 const DEFAULT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const DEFAULT_HISTORY_MAX_ENTRIES = 100;
 const DEFAULT_HISTORY_READ_LIMIT = 20;
 const MAX_HISTORY_READ_LIMIT = 100;
-
-export const PLAYER_AVATARS = [
-  "macaw-red",
-  "macaw-blue",
-  "macaw-gold",
-  "macaw-green",
-  "macaw-night",
-] as const;
-
-export type PlayerAvatar = (typeof PLAYER_AVATARS)[number];
 
 export type IdentityServiceResult<T> =
   | { ok: true; value: T }

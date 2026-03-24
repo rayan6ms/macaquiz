@@ -23,8 +23,8 @@ import {
 type ConnectionStatus = "connected" | "reconnecting" | "disconnected";
 
 export type LeaderboardSnapshot = {
-  topN: Array<{ playerId: string; nickname: string; score: number }>;
-  full: Array<{ playerId: string; nickname: string; score: number }>;
+  topN: Array<{ playerId: string; nickname: string; avatar: string; score: number }>;
+  full: Array<{ playerId: string; nickname: string; avatar: string; score: number }>;
   you: { rank: number; score: number } | null;
   teamTopN: Array<{ teamId: TeamId; teamName: string; score: number }>;
   yourTeam: { teamId: TeamId; teamName: string; rank: number; score: number } | null;
@@ -141,6 +141,7 @@ export function useRoomSocket(code: string) {
           snapshotVersion: prev.snapshotVersion + 1,
           roomError: null,
           roomErrorCode: undefined,
+          gameError: null,
           yourAnswer:
             payload.yourAnswer !== undefined
               ? payload.yourAnswer.submitted
@@ -162,7 +163,12 @@ export function useRoomSocket(code: string) {
       }));
     });
     const offGameError = subscribe("game:error", (payload) => {
-      setState((prev) => ({ ...prev, gameError: payload.message }));
+      setState((prev) => {
+        if (payload.code === "QUESTION_CLOSED" && prev.room?.game.phase !== "question") {
+          return prev;
+        }
+        return { ...prev, gameError: payload.message };
+      });
     });
     const offTick = subscribe("game:tick", (payload) => {
       setState((prev) => ({ ...prev, timeRemainingMs: payload.timeRemainingMs ?? 0 }));
@@ -277,6 +283,16 @@ export function useRoomSocket(code: string) {
       const s = getSocket();
       return new Promise<RoomAck>((resolve) => {
         s.emit("room:kick", { code, playerId }, resolve);
+      });
+    },
+    [code]
+  );
+
+  const banPlayer = useCallback(
+    async (playerId: string) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("room:ban", { code, playerId }, resolve);
       });
     },
     [code]
@@ -447,6 +463,7 @@ export function useRoomSocket(code: string) {
       leaveRoom,
       updateNickname,
       kickPlayer,
+      banPlayer,
       reviewJoinRequest,
       assignTeam,
       selectQuiz,

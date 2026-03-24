@@ -1,4 +1,5 @@
 import type { QuizV2 } from "../quizzes/types";
+import { DEFAULT_AVATAR } from "../identity/avatars";
 import type {
   LateJoinPolicy,
   PlayerRole,
@@ -17,6 +18,7 @@ export type InternalPlayer = {
   id: string;
   token: string;
   nickname: string;
+  avatar: string;
   role: PlayerRole;
   teamId: TeamId | null;
   joinedAt: number;
@@ -30,6 +32,7 @@ export type PendingJoinRequestInternal = {
   playerId: string;
   token: string;
   nickname: string;
+  avatar: string;
   requestedAt: number;
   requestedRole: PlayerRole;
 };
@@ -62,6 +65,8 @@ export type InternalGame = {
   inviteCode: string | null;
   hostApprovalRequired: boolean;
   pendingJoinRequests: Map<string, PendingJoinRequestInternal>;
+  bannedPlayerIds: Set<string>;
+  bannedTokens: Set<string>;
   teamModeEnabled: boolean;
   teamCount: number;
   lastPoints: Map<string, number>;
@@ -108,6 +113,8 @@ export type PersistedGame = {
   inviteCode: string | null;
   hostApprovalRequired: boolean;
   pendingJoinRequests: Record<string, PendingJoinRequestInternal>;
+  bannedPlayerIds: string[];
+  bannedTokens: string[];
   teamModeEnabled: boolean;
   teamCount: number;
   lastPoints: Record<string, number>;
@@ -120,6 +127,7 @@ export type PersistedPlayer = {
   id: string;
   token: string;
   nickname: string;
+  avatar: string;
   role: PlayerRole;
   teamId: TeamId | null;
   joinedAt: number;
@@ -159,6 +167,7 @@ export function serializeRoom(room: InternalRoom): PersistedRoom {
       id: player.id,
       token: player.token,
       nickname: player.nickname,
+      avatar: player.avatar,
       role: player.role,
       teamId: player.teamId,
       joinedAt: player.joinedAt,
@@ -195,6 +204,8 @@ export function serializeRoom(room: InternalRoom): PersistedRoom {
       inviteCode: room.game.inviteCode,
       hostApprovalRequired: room.game.hostApprovalRequired,
       pendingJoinRequests: Object.fromEntries(room.game.pendingJoinRequests.entries()),
+      bannedPlayerIds: Array.from(room.game.bannedPlayerIds.values()),
+      bannedTokens: Array.from(room.game.bannedTokens.values()),
       teamModeEnabled: room.game.teamModeEnabled,
       teamCount: room.game.teamCount,
       lastPoints: Object.fromEntries(room.game.lastPoints.entries()),
@@ -212,6 +223,7 @@ export function hydrateRoom(data: PersistedRoom): InternalRoom {
       id: player.id,
       token: player.token,
       nickname: player.nickname,
+      avatar: player.avatar ?? DEFAULT_AVATAR,
       role: player.role ?? "player",
       teamId: player.teamId ?? null,
       joinedAt: player.joinedAt,
@@ -265,11 +277,14 @@ export function hydrateRoom(data: PersistedRoom): InternalRoom {
             playerId: request.playerId,
             token: request.token,
             nickname: request.nickname,
+            avatar: request.avatar ?? DEFAULT_AVATAR,
             requestedAt: request.requestedAt,
             requestedRole: request.requestedRole ?? "player",
           },
         ])
       ),
+      bannedPlayerIds: new Set(data.game.bannedPlayerIds ?? []),
+      bannedTokens: new Set(data.game.bannedTokens ?? []),
       teamModeEnabled: data.game.teamModeEnabled ?? false,
       teamCount: Math.min(4, Math.max(2, data.game.teamCount ?? 2)),
       lastPoints: new Map(

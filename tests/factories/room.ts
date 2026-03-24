@@ -8,6 +8,7 @@ export function createRoomPlayer(overrides?: Partial<RoomPlayer>): RoomPlayer {
   return {
     id: `player-${playerSequence}`,
     nickname: `Player ${playerSequence}`,
+    avatar: "macaw-red",
     role: "player",
     teamId: null,
     isHost: false,

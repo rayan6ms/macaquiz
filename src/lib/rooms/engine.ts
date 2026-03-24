@@ -206,6 +206,10 @@ function waitingForNextQuestionPlayerIds(room: InternalRoom) {
     .map((player) => player.id);
 }
 
+function isBannedFromRoom(room: InternalRoom, playerId: string, token: string) {
+  return room.game.bannedPlayerIds.has(playerId) || room.game.bannedTokens.has(token);
+}
+
 function createGameState(): InternalGame {
   return {
     phase: "lobby",
@@ -235,6 +239,8 @@ function createGameState(): InternalGame {
     inviteCode: null,
     hostApprovalRequired: false,
     pendingJoinRequests: new Map(),
+    bannedPlayerIds: new Set(),
+    bannedTokens: new Set(),
     teamModeEnabled: false,
     teamCount: 2,
     lastPoints: new Map(),
@@ -377,6 +383,7 @@ function snapshotGame(room: InternalRoom): RoomState["game"] {
     pendingJoinRequests: Array.from(game.pendingJoinRequests.values()).map((request) => ({
       playerId: request.playerId,
       nickname: request.nickname,
+      avatar: request.avatar,
       requestedAt: request.requestedAt,
     })),
     teamModeEnabled: game.teamModeEnabled,
@@ -391,6 +398,7 @@ function toPlayerSnapshot(room: InternalRoom, player: InternalPlayer): RoomPlaye
   return {
     id: player.id,
     nickname: player.nickname,
+    avatar: player.avatar,
     role: player.role,
     teamId: player.teamId,
     isHost: room.hostId === player.id,
@@ -1025,6 +1033,7 @@ export async function createRoom(
   }
 
   const session = await ensureSession(token);
+  const identity = await ensurePlayerIdentity(session.playerId, nickname);
   if (session.code) {
     await leaveRoom(session.code, session.playerId);
   }
@@ -1046,6 +1055,7 @@ export async function createRoom(
     id: session.playerId,
     token,
     nickname: safeName,
+    avatar: identity.profile.avatar,
     role,
     teamId: null,
     joinedAt: Date.now(),
@@ -1079,6 +1089,7 @@ export async function joinRoom(
   }
 
   const session = await ensureSession(token);
+  const identity = await ensurePlayerIdentity(session.playerId, nickname);
   if (session.code && session.code !== code) {
     await leaveRoom(session.code, session.playerId);
   }
@@ -1098,9 +1109,19 @@ export async function joinRoom(
           return { value: { ok: false, error: error("ROOM_NOT_FOUND", "Room not found.") }, room: null };
         }
 
+        if (isBannedFromRoom(room, session.playerId, token)) {
+          return {
+            value: {
+              ok: false,
+              error: error("FORBIDDEN", "You have been banned from this room."),
+            },
+          };
+        }
+
         const existing = room.players.get(session.playerId);
         if (existing) {
           existing.nickname = ensureNickname(room, nickname, existing.id);
+          existing.avatar = identity.profile.avatar;
           existing.connected = true;
           existing.lastSeen = Date.now();
           if (room.game.phase !== "lobby") {
@@ -1142,6 +1163,7 @@ export async function joinRoom(
             playerId: session.playerId,
             token,
             nickname: existingRequest?.nickname ?? safeName,
+            avatar: existingRequest?.avatar ?? identity.profile.avatar,
             requestedAt: existingRequest?.requestedAt ?? Date.now(),
             requestedRole: existingRequest?.requestedRole ?? desiredRole,
           });
@@ -1165,6 +1187,7 @@ export async function joinRoom(
           id: session.playerId,
           token,
           nickname: safeName,
+          avatar: identity.profile.avatar,
           role: resolvedRole,
           teamId: null,
           joinedAt: Date.now(),
@@ -1697,6 +1720,7 @@ export async function reviewJoinRequest(
           id: request.playerId,
           token: request.token,
           nickname: safeName,
+          avatar: request.avatar,
           role: resolvedRole,
           teamId: null,
           joinedAt: Date.now(),
@@ -2081,7 +2105,8 @@ export async function kickPlayer(
 ): Promise<RoomAck> {
   const code = normalizeCode(codeRaw);
   try {
-    return await roomStore.updateRoom<RoomAck>(
+    let tokenToClear: string | null = null;
+    const result = await roomStore.updateRoom<RoomAck>(
       code,
       (persisted) => {
         if (!persisted) {
@@ -2089,11 +2114,21 @@ export async function kickPlayer(
         }
         const room = hydrateRoom(persisted);
         if (room.hostId !== hostId) {
-          return { value: { ok: false, error: error("SERVER_ERROR", "Only the host can remove players.") } };
+          return { value: { ok: false, error: error("FORBIDDEN", "Only the host can remove players.") } };
         }
-        if (!room.players.has(targetPlayerId)) {
+        if (room.hostId === targetPlayerId) {
+          return {
+            value: {
+              ok: false,
+              error: error("FORBIDDEN", "The host cannot remove themselves."),
+            },
+          };
+        }
+        const targetPlayer = room.players.get(targetPlayerId);
+        if (!targetPlayer) {
           return { value: { ok: false, error: error("SERVER_ERROR", "Player not found.") } };
         }
+        tokenToClear = targetPlayer.token;
         detachPlayer(room, targetPlayerId);
         maybeAutoLock(room);
         logEvent(room, "player_kicked", { playerId: targetPlayerId });
@@ -2101,9 +2136,82 @@ export async function kickPlayer(
       },
       ROOM_TTL_SECONDS
     );
+    if (tokenToClear) {
+      await roomStore.setPlayerTokenIndex(
+        tokenToClear,
+        { playerId: targetPlayerId, code: null },
+        TOKEN_TTL_SECONDS
+      );
+    }
+    return result;
   } catch (err) {
     logEngineError("room_kick_failed", err, { code, hostId, targetPlayerId });
     return { ok: false, error: error("SERVER_ERROR", "Failed to remove player.") };
+  }
+}
+
+export async function banPlayer(
+  codeRaw: string,
+  hostId: string,
+  targetPlayerId: string
+): Promise<RoomAck> {
+  const code = normalizeCode(codeRaw);
+  try {
+    let tokenToClear: string | null = null;
+    const result = await roomStore.updateRoom<RoomAck>(
+      code,
+      (persisted) => {
+        if (!persisted) {
+          return { value: { ok: false, error: error("ROOM_NOT_FOUND", "Room not found.") } };
+        }
+        const room = hydrateRoom(persisted);
+        if (room.hostId !== hostId) {
+          return { value: { ok: false, error: error("FORBIDDEN", "Only the host can ban players.") } };
+        }
+        if (room.hostId === targetPlayerId) {
+          return {
+            value: {
+              ok: false,
+              error: error("FORBIDDEN", "The host cannot ban themselves."),
+            },
+          };
+        }
+
+        const targetPlayer = room.players.get(targetPlayerId);
+        const pendingRequest = room.game.pendingJoinRequests.get(targetPlayerId);
+        if (!targetPlayer && !pendingRequest) {
+          return { value: { ok: false, error: error("SERVER_ERROR", "Player not found.") } };
+        }
+
+        tokenToClear = targetPlayer?.token ?? pendingRequest?.token ?? null;
+        room.game.bannedPlayerIds.add(targetPlayerId);
+        if (tokenToClear) {
+          room.game.bannedTokens.add(tokenToClear);
+        }
+
+        if (targetPlayer) {
+          detachPlayer(room, targetPlayerId);
+          maybeAutoLock(room);
+        } else {
+          room.game.pendingJoinRequests.delete(targetPlayerId);
+        }
+
+        logEvent(room, "player_banned", { playerId: targetPlayerId });
+        return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
+      },
+      ROOM_TTL_SECONDS
+    );
+    if (tokenToClear) {
+      await roomStore.setPlayerTokenIndex(
+        tokenToClear,
+        { playerId: targetPlayerId, code: null },
+        TOKEN_TTL_SECONDS
+      );
+    }
+    return result;
+  } catch (err) {
+    logEngineError("room_ban_failed", err, { code, hostId, targetPlayerId });
+    return { ok: false, error: error("SERVER_ERROR", "Failed to ban player.") };
   }
 }
 

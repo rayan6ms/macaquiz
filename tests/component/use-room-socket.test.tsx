@@ -229,6 +229,53 @@ describe("useRoomSocket", () => {
     expect(result.current.state.roomErrorCode).toBe("ROOM_FULL");
     expect(result.current.state.roomError).toBe("Room is full");
     expect(result.current.state.gameError).toBe("Game error");
+
+    act(() => {
+      state.emitSubscribed("room:snapshot", {
+        room: questionRoom,
+        timeRemainingMs: 12000,
+        yourAnswer: { optionKey: "B", submitted: true },
+      });
+    });
+
+    expect(result.current.state.gameError).toBeNull();
+  });
+
+  it("ignores stale QUESTION_CLOSED errors after the room has already left question phase", async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ exists: true }), { status: 200 })
+    );
+
+    const { useRoomSocket } = await loadHook();
+    const { result } = renderHook(() => useRoomSocket("ABCD"));
+
+    await waitFor(() => {
+      expect(result.current.state.playerId).toBe("player-1");
+    });
+
+    const lockedRoom = createRoomState({
+      ...createBaseRoom(),
+      game: createGameState({
+        phase: "locked",
+        phaseChangeId: 2,
+        answeredBy: ["player-1"],
+      }),
+    });
+
+    act(() => {
+      state.emitSubscribed("room:snapshot", {
+        room: lockedRoom,
+        timeRemainingMs: 5000,
+        yourAnswer: { optionKey: "E", submitted: true },
+      });
+      state.emitSubscribed("game:error", {
+        code: "QUESTION_CLOSED",
+        message: "Question is closed.",
+      } satisfies RoomError);
+    });
+
+    expect(result.current.state.room?.game.phase).toBe("locked");
+    expect(result.current.state.gameError).toBeNull();
   });
 
   it("sends socket actions and updates local state on successful acknowledgements", async () => {

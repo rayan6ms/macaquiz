@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import clsx from "clsx";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import PlayerAvatar from "../../components/profile/PlayerAvatar";
+import type { PlayerAvatar as PlayerAvatarId } from "../../lib/identity/avatars";
 import { useI18n } from "../../lib/i18n/provider";
+import { getPlayerAvatarOption, PLAYER_AVATAR_OPTIONS } from "../../lib/identity/avatars";
 import { localeFromProfileLanguage } from "../../lib/i18n/localeSync";
 import { getStoredToken, setStoredNickname } from "../../lib/socket/client";
 import Button from "../../components/ui/Button";
@@ -48,11 +53,11 @@ type HistoryResponse = {
   }>;
 };
 
-const AVATARS = ["macaw-red", "macaw-blue", "macaw-gold", "macaw-green", "macaw-night"];
 const LANGUAGES = ["en-US", "pt-BR", "es-ES"];
 
 export default function ProfilePage() {
   const { setLocale } = useI18n();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -60,8 +65,13 @@ export default function ProfilePage() {
   const [matches, setMatches] = useState<HistoryResponse["matches"]>([]);
 
   const [displayName, setDisplayName] = useState("");
-  const [avatar, setAvatar] = useState(AVATARS[0]);
+  const [avatar, setAvatar] = useState<PlayerAvatarId>(PLAYER_AVATAR_OPTIONS[0].id);
   const [language, setLanguage] = useState(LANGUAGES[0]);
+  const welcomeMessage =
+    searchParams?.get("welcome") === "account-created"
+      ? "Account created. Finish your profile and pick an avatar."
+      : null;
+  const selectedAvatar = getPlayerAvatarOption(avatar);
 
   const requestHeaders = useMemo(
     () => ({
@@ -101,7 +111,7 @@ export default function ProfilePage() {
 
     setProfile(profilePayload.profile);
     setDisplayName(profilePayload.profile.profile.displayName);
-    setAvatar(profilePayload.profile.profile.avatar);
+    setAvatar(getPlayerAvatarOption(profilePayload.profile.profile.avatar).id);
     setLanguage(profilePayload.profile.profile.language);
     setLocale(localeFromProfileLanguage(profilePayload.profile.profile.language), {
       persistProfile: false,
@@ -139,7 +149,7 @@ export default function ProfilePage() {
 
     setProfile(payload.profile);
     setDisplayName(payload.profile.profile.displayName);
-    setAvatar(payload.profile.profile.avatar);
+    setAvatar(getPlayerAvatarOption(payload.profile.profile.avatar).id);
     setLanguage(payload.profile.profile.language);
     setStoredNickname(payload.profile.profile.displayName);
     setLocale(localeFromProfileLanguage(payload.profile.profile.language), {
@@ -166,64 +176,122 @@ export default function ProfilePage() {
           <p className="mt-2 text-body text-slate-600">
             Update display name, avatar, and language. Stats and match history are persisted per identity.
           </p>
+          {welcomeMessage ? (
+            <div className="mt-6 rounded-3xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+              {welcomeMessage}
+            </div>
+          ) : null}
 
           {loading ? (
             <p className="mt-6 text-sm text-slate-600">Loading...</p>
           ) : null}
 
           {profile ? (
-            <div className="mt-6 grid gap-4">
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Display name
-                <input
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                  className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-                />
-              </label>
+            <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+              <div className="grid gap-5">
+                <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                  Display name
+                  <input
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+                  />
+                </label>
 
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Avatar
-                <select
-                  value={avatar}
-                  onChange={(event) => setAvatar(event.target.value)}
-                  className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-                >
-                  {AVATARS.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <div className="grid gap-2 text-sm font-semibold text-slate-700">
+                  <span>Avatar</span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Avatar"
+                    className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                  >
+                    {PLAYER_AVATAR_OPTIONS.map((option) => {
+                      const selected = option.id === avatar;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={option.id}
+                          onClick={() => setAvatar(option.id)}
+                          className={clsx(
+                            "flex items-center gap-3 rounded-3xl border px-4 py-3 text-left transition",
+                            selected
+                              ? "border-slate-900 bg-slate-900 text-white shadow-lg shadow-slate-900/15"
+                              : "border-slate-200 bg-white text-slate-900 shadow-sm hover:border-slate-300"
+                          )}
+                        >
+                          <PlayerAvatar avatar={option.id} name={option.label} size="md" />
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold">{option.label}</div>
+                            <div
+                              className={clsx(
+                                "text-xs",
+                                selected ? "text-slate-200" : "text-slate-500"
+                              )}
+                            >
+                              {option.description}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Language
-                <select
-                  value={language}
-                  onChange={(event) => setLanguage(event.target.value)}
-                  className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-                >
-                  {LANGUAGES.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                  Language
+                  <select
+                    value={language}
+                    onChange={(event) => setLanguage(event.target.value)}
+                    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+                  >
+                    {LANGUAGES.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              <Button onClick={saveProfile} disabled={saving || loading}>
-                {saving ? "Saving..." : "Save profile"}
-              </Button>
+                <Button onClick={saveProfile} disabled={saving || loading}>
+                  {saving ? "Saving..." : "Save profile"}
+                </Button>
+              </div>
 
-              <div className="grid gap-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                <div>Identity type: {profile.kind}</div>
-                <div>Email: {profile.user?.email ?? "Guest"}</div>
-                <div>Games played: {profile.stats.gamesPlayed}</div>
-                <div>Average score: {profile.stats.averageScore}</div>
-                <div>Accuracy: {(profile.stats.correctAnswerRate * 100).toFixed(1)}%</div>
-                <div>Wins: {profile.stats.wins}</div>
-                <div>Best win streak: {profile.stats.bestWinStreak}</div>
+              <div className="grid gap-4">
+                <div className="rounded-[28px] border border-slate-200 bg-[radial-gradient(circle_at_top,_#fff,_#f8fafc,_#e2e8f0)] p-5 shadow-sm">
+                  <div className="flex items-center gap-4">
+                    <PlayerAvatar
+                      avatar={avatar}
+                      name={displayName || profile.profile.displayName}
+                      size="xl"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">
+                        {selectedAvatar.label}
+                      </p>
+                      <h2 className="mt-1 truncate text-2xl font-semibold text-slate-900">
+                        {displayName || profile.profile.displayName}
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {profile.user?.email ?? "Guest profile"}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-4 text-sm text-slate-600">{selectedAvatar.description}</p>
+                </div>
+
+                <div className="grid gap-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                  <div>Identity type: {profile.kind}</div>
+                  <div>Email: {profile.user?.email ?? "Guest"}</div>
+                  <div>Games played: {profile.stats.gamesPlayed}</div>
+                  <div>Average score: {profile.stats.averageScore}</div>
+                  <div>Accuracy: {(profile.stats.correctAnswerRate * 100).toFixed(1)}%</div>
+                  <div>Wins: {profile.stats.wins}</div>
+                  <div>Best win streak: {profile.stats.bestWinStreak}</div>
+                </div>
               </div>
             </div>
           ) : null}

@@ -110,7 +110,7 @@ export default function JoinPage() {
           </Card>
         ) : null}
 
-        <Card className="p-8">
+        <Card className="p-6 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-sky-500">
             {t("join.badge")}
           </p>
@@ -138,7 +138,7 @@ export default function JoinPage() {
                   value={nickname}
                   onChange={(event) => setNickname(event.target.value)}
                   placeholder={t("join.nickname.placeholder")}
-                  className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
                 />
               </label>
             ) : null}
@@ -152,18 +152,18 @@ export default function JoinPage() {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               {step === 2 ? (
-                <Button variant="secondary" onClick={() => setStep(1)}>
+                <Button variant="secondary" onClick={() => setStep(1)} className="w-full sm:w-auto">
                   {t("join.changeCode")}
                 </Button>
               ) : null}
               {step === 1 ? (
-                <Button onClick={handleAdvance} className="flex-1">
+                <Button onClick={handleAdvance} className="w-full sm:flex-1">
                   {t("common.continue")}
                 </Button>
               ) : (
-                <Button onClick={handleJoin} disabled={!canJoin} className="flex-1">
+                <Button onClick={handleJoin} disabled={!canJoin} className="w-full sm:flex-1">
                   {loading ? t("join.joining") : t("common.join")}
                 </Button>
               )}
