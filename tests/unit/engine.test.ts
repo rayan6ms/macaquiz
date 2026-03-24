@@ -1,9 +1,10 @@
 import { randomUUID } from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { QuizV2 } from "../../src/lib/quizzes/types";
-import { DISCONNECT_GRACE_MS } from "../../src/lib/rooms/config";
+import { ALL_ANSWERED_GRACE_MS, DISCONNECT_GRACE_MS } from "../../src/lib/rooms/config";
 import {
   assignPlayerTeam,
+  clearAnswer,
   createRoom,
   getRevealResults,
   getRoomSnapshot,
@@ -151,6 +152,13 @@ describe("room engine correctness", () => {
     expect(playerAnswer.ok).toBe(true);
 
     state = await getRoomState(room.code);
+    expect(state?.game.phase).toBe("question");
+    expect(state?.game.phaseEndsAt).toBe(now + ALL_ANSWERED_GRACE_MS);
+
+    now += ALL_ANSWERED_GRACE_MS + 1;
+    vi.setSystemTime(now);
+    await tickRooms(now);
+    state = await getRoomState(room.code);
     expect(state?.game.phase).toBe("locked");
 
     const lockMs = (state?.game.lockDurationSec ?? 0) * 1000 + 1;
@@ -222,9 +230,16 @@ describe("room engine correctness", () => {
       expect(secondAnswer.ok).toBe(true);
 
       const locked = await getRoomState(room.code);
-      expect(locked?.game.phase).toBe("locked");
+      expect(locked?.game.phase).toBe("question");
 
-      now += (locked?.game.lockDurationSec ?? 0) * 1000 + 1;
+      now += ALL_ANSWERED_GRACE_MS + 1;
+      vi.setSystemTime(now);
+      await tickRooms(now);
+
+      const lockedState = await getRoomState(room.code);
+      expect(lockedState?.game.phase).toBe("locked");
+
+      now += (lockedState?.game.lockDurationSec ?? 0) * 1000 + 1;
       vi.setSystemTime(now);
       await tickRooms(now);
 
@@ -262,6 +277,10 @@ describe("room engine correctness", () => {
     const playerAnswer = await submitAnswer(room.code, room.playerIds[1], "B");
     expect(hostAnswer.ok).toBe(true);
     expect(playerAnswer.ok).toBe(true);
+
+    now += ALL_ANSWERED_GRACE_MS + 1;
+    vi.setSystemTime(now);
+    await tickRooms(now);
 
     const locked = await getRoomState(room.code);
     now += (locked?.game.lockDurationSec ?? 0) * 1000 + 1;
@@ -347,6 +366,41 @@ describe("room engine correctness", () => {
 
     const answer = await submitAnswer(room.code, reconnectingPlayerId, "A");
     expect(answer.ok).toBe(true);
+  });
+
+  it("lets players clear an answer during the all-answered grace window", async () => {
+    vi.useFakeTimers();
+    let now = 1_700_000_000_000;
+    vi.setSystemTime(now);
+
+    const room = await createRoomWithPlayers(2);
+    const quiz = buildQuiz("clear-answer", 1);
+
+    await setSelectedQuiz(room.code, room.hostId, quiz.id);
+    const started = await startGame(room.code, room.hostId, quiz);
+    expect(started.ok).toBe(true);
+
+    now += (started.ok ? started.room.game.countdownDurationSec * 1000 : 0) + 1;
+    vi.setSystemTime(now);
+    await tickRooms(now);
+
+    await submitAnswer(room.code, room.playerIds[0], "A");
+    await submitAnswer(room.code, room.playerIds[1], "B");
+
+    let state = await getRoomState(room.code);
+    expect(state?.game.phase).toBe("question");
+    expect(state?.game.answeredBy).toHaveLength(2);
+    expect(state?.game.phaseEndsAt).toBe(now + ALL_ANSWERED_GRACE_MS);
+
+    now += 1000;
+    vi.setSystemTime(now);
+    const cleared = await clearAnswer(room.code, room.playerIds[1]);
+    expect(cleared.ok).toBe(true);
+
+    state = await getRoomState(room.code);
+    expect(state?.game.phase).toBe("question");
+    expect(state?.game.answeredBy).toEqual([room.playerIds[0]]);
+    expect(state?.game.phaseEndsAt).toBeGreaterThan(now + ALL_ANSWERED_GRACE_MS);
   });
 
   it("preserves and reapplies timer values across pause/resume", async () => {
@@ -470,6 +524,11 @@ describe("room engine correctness", () => {
     await submitAnswer(room.code, room.playerIds[1], "B");
 
     let state = await getRoomState(room.code);
+    now += ALL_ANSWERED_GRACE_MS + 1;
+    vi.setSystemTime(now);
+    await tickRooms(now);
+
+    state = await getRoomState(room.code);
     now += (state?.game.lockDurationSec ?? 0) * 1000 + 1;
     vi.setSystemTime(now);
     await tickRooms(now);
@@ -585,6 +644,11 @@ describe("room engine correctness", () => {
     await submitAnswer(room.code, room.playerIds[2], "B");
 
     let state = await getRoomState(room.code);
+    now += ALL_ANSWERED_GRACE_MS + 1;
+    vi.setSystemTime(now);
+    await tickRooms(now);
+
+    state = await getRoomState(room.code);
     now += (state?.game.lockDurationSec ?? 0) * 1000 + 1;
     vi.setSystemTime(now);
     await tickRooms(now);
@@ -631,6 +695,11 @@ describe("room engine correctness", () => {
     await submitAnswer(room.code, pendingPlayerId, "A");
 
     let state = await getRoomState(room.code);
+    now += ALL_ANSWERED_GRACE_MS + 1;
+    vi.setSystemTime(now);
+    await tickRooms(now);
+
+    state = await getRoomState(room.code);
     now += (state?.game.lockDurationSec ?? 0) * 1000 + 1;
     vi.setSystemTime(now);
     await tickRooms(now);

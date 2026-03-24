@@ -95,6 +95,10 @@ export type ClientToServerEvents = {
     payload: { code: RoomCode; questionIndex: number; optionKey: string },
     ack?: (res: RoomAck) => void
   ) => void;
+  "answer:clear": (
+    payload: { code: RoomCode; questionIndex: number },
+    ack?: (res: RoomAck) => void
+  ) => void;
 };
 
 export type ServerToClientEvents = {

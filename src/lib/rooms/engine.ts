@@ -13,6 +13,7 @@ import type {
   TeamId,
 } from "./types";
 import {
+  ALL_ANSWERED_GRACE_MS,
   DEFAULT_COUNTDOWN_DURATION_SEC,
   DEFAULT_LEADERBOARD_DURATION_SEC,
   DEFAULT_LOCK_DURATION_SEC,
@@ -218,6 +219,7 @@ function createGameState(): InternalGame {
     scoredQuestionIndex: null,
     phaseEndsAt: null,
     questionEndsAt: null,
+    questionPauseRemainingMs: null,
     phaseStartedAt: null,
     paused: false,
     pauseRemainingMs: null,
@@ -254,6 +256,7 @@ function resetPerMatchState(room: InternalRoom) {
   room.game.questionPlayers = new Set();
   room.game.scoredQuestionIndex = null;
   room.game.questionEndsAt = null;
+  room.game.questionPauseRemainingMs = null;
   room.game.answeredCounts = new Map();
   room.game.correctCounts = new Map();
   room.game.rematchVotes = new Set();
@@ -312,6 +315,7 @@ function setPhase(
   game.phase = phase;
   game.phaseStartedAt = now;
   game.phaseEndsAt = durationMs ? now + durationMs : null;
+  game.questionPauseRemainingMs = null;
   game.paused = false;
   game.pauseRemainingMs = null;
   game.phaseChangeId += 1;
@@ -518,6 +522,7 @@ function startQuestion(room: InternalRoom, now = Date.now()) {
   );
   room.game.scoredQuestionIndex = null;
   room.game.questionEndsAt = now + room.game.questionDurationSec * 1000;
+  room.game.questionPauseRemainingMs = null;
   setPhase(room, "question", now, room.game.questionDurationSec * 1000, "start_question");
   room.game.lastPoints = new Map();
 }
@@ -593,6 +598,7 @@ function startCountdown(room: InternalRoom, now = Date.now()) {
   room.game.questionPlayers = new Set();
   room.game.scoredQuestionIndex = null;
   room.game.questionEndsAt = null;
+  room.game.questionPauseRemainingMs = null;
   room.game.lastPoints = new Map();
   setPhase(room, "countdown", now, room.game.countdownDurationSec * 1000, "start_countdown");
 }
@@ -656,9 +662,10 @@ function registerActiveQuestionPlayer(room: InternalRoom, playerId: string, now 
   ) {
     return;
   }
-  const questionEndsAt = room.game.questionEndsAt ?? 0;
+  const questionEndsAt = room.game.phaseEndsAt ?? room.game.questionEndsAt ?? 0;
   if (questionEndsAt && now < questionEndsAt) {
     room.game.questionPlayers.add(playerId);
+    maybeAutoLock(room, now);
   }
 }
 
@@ -672,10 +679,24 @@ function activeQuestionPlayerIds(room: InternalRoom) {
 function maybeAutoLock(room: InternalRoom, now = Date.now()) {
   if (room.game.phase !== "question") return false;
   const activePlayers = activeQuestionPlayerIds(room);
+  const activeAnsweredCount = activePlayers.filter((playerId) => room.game.answers.has(playerId)).length;
   if (activePlayers.length === 0) return false;
-  if (room.game.answers.size >= activePlayers.length) {
-    lockQuestion(room, now);
-    return true;
+  const questionEndsAt = room.game.questionEndsAt ?? room.game.phaseEndsAt ?? 0;
+  if (activeAnsweredCount >= activePlayers.length) {
+    const graceEndsAt = questionEndsAt
+      ? Math.min(questionEndsAt, now + ALL_ANSWERED_GRACE_MS)
+      : now + ALL_ANSWERED_GRACE_MS;
+    room.game.phaseEndsAt = room.game.phaseEndsAt
+      ? Math.min(room.game.phaseEndsAt, graceEndsAt)
+      : graceEndsAt;
+    if (room.game.phaseEndsAt && now >= room.game.phaseEndsAt) {
+      lockQuestion(room, now);
+      return true;
+    }
+    return false;
+  }
+  if (questionEndsAt) {
+    room.game.phaseEndsAt = questionEndsAt;
   }
   return false;
 }
@@ -723,10 +744,16 @@ function maybeAdvanceRoom(
         changed = true;
       }
     } else if (room.game.phase === "question") {
-      const questionEndsAt = room.game.questionEndsAt ?? 0;
+      const questionEndsAt = room.game.phaseEndsAt ?? 0;
       if (questionEndsAt && now >= questionEndsAt) {
+        const activePlayers = activeQuestionPlayerIds(room);
+        const activeAnsweredCount = activePlayers.filter((playerId) =>
+          room.game.answers.has(playerId)
+        ).length;
+        const allAnswered =
+          activePlayers.length > 0 && activeAnsweredCount >= activePlayers.length;
         lockQuestion(room, now);
-        logEvent(room, "auto_lock", { reason: "timeout" });
+        logEvent(room, "auto_lock", { reason: allAnswered ? "all_answered" : "timeout" });
         changed = true;
       } else if (maybeAutoLock(room, now)) {
         logEvent(room, "auto_lock", { reason: "all_answered" });
@@ -1518,7 +1545,7 @@ export async function submitAnswer(
           return { value: { ok: false, error: error("SERVER_ERROR", "Invalid option.") } };
         }
         const now = Date.now();
-        const questionEndsAt = room.game.questionEndsAt ?? 0;
+        const questionEndsAt = room.game.phaseEndsAt ?? room.game.questionEndsAt ?? 0;
         if (questionEndsAt && now > questionEndsAt) {
           return { value: { ok: false, error: error("QUESTION_CLOSED", "Time is up.") } };
         }
@@ -1530,15 +1557,20 @@ export async function submitAnswer(
             },
           };
         }
-        if (room.game.answers.has(playerId)) {
-          return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
-        }
-
-        room.game.answers.set(playerId, { optionId, answeredAt: now });
+        const previousAnswer = room.game.answers.get(playerId);
+        room.game.answers.set(playerId, {
+          optionId,
+          answeredAt: previousAnswer?.optionId === optionId ? previousAnswer.answeredAt : now,
+        });
         const questionStartAt = (room.game.questionEndsAt ?? now) - room.game.questionDurationSec * 1000;
-        recordAnalyticsAnswerLatency(room.code, now - questionStartAt, now);
+        if (!previousAnswer) {
+          recordAnalyticsAnswerLatency(room.code, now - questionStartAt, now);
+        }
         maybeAutoLock(room, now);
-        logEvent(room, "answer_submitted", { playerId });
+        logEvent(room, previousAnswer ? "answer_updated" : "answer_submitted", {
+          playerId,
+          optionId,
+        });
         return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
       },
       ROOM_TTL_SECONDS
@@ -1546,6 +1578,62 @@ export async function submitAnswer(
   } catch (err) {
     logEngineError("room_submit_answer_failed", err, { code, playerId });
     return { ok: false, error: error("SERVER_ERROR", "Failed to submit answer.") };
+  }
+}
+
+export async function clearAnswer(codeRaw: string, playerId: string): Promise<RoomAck> {
+  const code = normalizeCode(codeRaw);
+
+  try {
+    return await roomStore.updateRoom<RoomAck>(
+      code,
+      (persisted) => {
+        if (!persisted) {
+          return { value: { ok: false, error: error("ROOM_NOT_FOUND", "Room not found.") } };
+        }
+        const room = hydrateRoom(persisted);
+        const player = room.players.get(playerId);
+        if (!player) {
+          return { value: { ok: false, error: error("SERVER_ERROR", "Player not found.") } };
+        }
+        if (!isActivePlayer(player)) {
+          return {
+            value: { ok: false, error: error("FORBIDDEN", "Spectators cannot submit answers.") },
+          };
+        }
+        if (room.game.phase !== "question") {
+          return { value: { ok: false, error: error("QUESTION_CLOSED", "Question is closed.") } };
+        }
+        if (room.game.paused) {
+          return { value: { ok: false, error: error("SERVER_ERROR", "Game is paused.") } };
+        }
+        const now = Date.now();
+        const questionEndsAt = room.game.phaseEndsAt ?? room.game.questionEndsAt ?? 0;
+        if (questionEndsAt && now > questionEndsAt) {
+          return { value: { ok: false, error: error("QUESTION_CLOSED", "Time is up.") } };
+        }
+        if (!room.game.questionPlayers.has(playerId)) {
+          return {
+            value: {
+              ok: false,
+              error: error("QUESTION_CLOSED", "You can answer starting from the next question."),
+            },
+          };
+        }
+        if (!room.game.answers.has(playerId)) {
+          return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
+        }
+
+        room.game.answers.delete(playerId);
+        maybeAutoLock(room, now);
+        logEvent(room, "answer_cleared", { playerId });
+        return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
+      },
+      ROOM_TTL_SECONDS
+    );
+  } catch (err) {
+    logEngineError("room_clear_answer_failed", err, { code, playerId });
+    return { ok: false, error: error("SERVER_ERROR", "Failed to clear answer.") };
   }
 }
 
@@ -1895,6 +1983,10 @@ export async function pauseGame(codeRaw: string, playerId: string): Promise<Room
         const endsAt = room.game.phaseEndsAt ?? now;
         room.game.paused = true;
         room.game.pauseRemainingMs = Math.max(0, endsAt - now);
+        room.game.questionPauseRemainingMs =
+          room.game.phase === "question"
+            ? Math.max(0, (room.game.questionEndsAt ?? endsAt) - now)
+            : null;
         logEvent(room, "game_paused");
         return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
       },
@@ -1924,14 +2016,16 @@ export async function resumeGame(codeRaw: string, playerId: string): Promise<Roo
         }
         const now = Date.now();
         const remaining = room.game.pauseRemainingMs ?? 0;
+        const questionRemaining = room.game.questionPauseRemainingMs ?? remaining;
         room.game.paused = false;
         room.game.pauseRemainingMs = null;
         if (room.game.phaseEndsAt) {
           room.game.phaseEndsAt = now + remaining;
         }
         if (room.game.phase === "question") {
-          room.game.questionEndsAt = now + remaining;
+          room.game.questionEndsAt = now + questionRemaining;
         }
+        room.game.questionPauseRemainingMs = null;
         logEvent(room, "game_resumed");
         return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
       },

@@ -24,6 +24,7 @@ type ConnectionStatus = "connected" | "reconnecting" | "disconnected";
 
 export type LeaderboardSnapshot = {
   topN: Array<{ playerId: string; nickname: string; score: number }>;
+  full: Array<{ playerId: string; nickname: string; score: number }>;
   you: { rank: number; score: number } | null;
   teamTopN: Array<{ teamId: TeamId; teamName: string; score: number }>;
   yourTeam: { teamId: TeamId; teamName: string; rank: number; score: number } | null;
@@ -141,8 +142,10 @@ export function useRoomSocket(code: string) {
           roomError: null,
           roomErrorCode: undefined,
           yourAnswer:
-            payload.yourAnswer?.submitted && payload.yourAnswer.optionKey
-              ? payload.yourAnswer.optionKey
+            payload.yourAnswer !== undefined
+              ? payload.yourAnswer.submitted
+                ? payload.yourAnswer.optionKey
+                : null
               : shouldResetAnswer && !isAnswered
                 ? null
                 : prev.yourAnswer,
@@ -172,6 +175,7 @@ export function useRoomSocket(code: string) {
         ...prev,
         leaderboard: {
           topN: payload.topN,
+          full: payload.full ?? payload.topN,
           you: payload.you ?? null,
           teamTopN: payload.teamTopN ?? [],
           yourTeam: payload.yourTeam ?? null,
@@ -360,6 +364,25 @@ export function useRoomSocket(code: string) {
     [code]
   );
 
+  const clearAnswer = useCallback(
+    async (questionIndex: number) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit("answer:clear", { code, questionIndex }, (res) => {
+          if (res.ok) {
+            setState((prev) => ({
+              ...prev,
+              room: res.room,
+              yourAnswer: null,
+            }));
+          }
+          resolve(res);
+        });
+      });
+    },
+    [code]
+  );
+
   const nextPhase = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
@@ -430,6 +453,7 @@ export function useRoomSocket(code: string) {
       updateSettings,
       startGame,
       submitAnswer,
+      clearAnswer,
       nextPhase,
       pauseGame,
       resumeGame,

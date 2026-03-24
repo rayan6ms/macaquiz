@@ -46,6 +46,7 @@ export type InternalGame = {
   scoredQuestionIndex: number | null;
   phaseEndsAt: number | null;
   questionEndsAt: number | null;
+  questionPauseRemainingMs: number | null;
   phaseStartedAt: number | null;
   paused: boolean;
   pauseRemainingMs: number | null;
@@ -91,6 +92,7 @@ export type PersistedGame = {
   scoredQuestionIndex: number | null;
   phaseEndsAt: number | null;
   questionEndsAt: number | null;
+  questionPauseRemainingMs: number | null;
   phaseStartedAt: number | null;
   paused: boolean;
   pauseRemainingMs: number | null;
@@ -177,6 +179,7 @@ export function serializeRoom(room: InternalRoom): PersistedRoom {
       scoredQuestionIndex: room.game.scoredQuestionIndex,
       phaseEndsAt: room.game.phaseEndsAt,
       questionEndsAt: room.game.questionEndsAt,
+      questionPauseRemainingMs: room.game.questionPauseRemainingMs,
       phaseStartedAt: room.game.phaseStartedAt,
       paused: room.game.paused,
       pauseRemainingMs: room.game.pauseRemainingMs,
@@ -240,6 +243,7 @@ export function hydrateRoom(data: PersistedRoom): InternalRoom {
       scoredQuestionIndex: data.game.scoredQuestionIndex ?? null,
       phaseEndsAt: data.game.phaseEndsAt ?? null,
       questionEndsAt: data.game.questionEndsAt ?? null,
+      questionPauseRemainingMs: data.game.questionPauseRemainingMs ?? null,
       phaseStartedAt: data.game.phaseStartedAt ?? null,
       paused: data.game.paused ?? false,
       pauseRemainingMs: data.game.pauseRemainingMs ?? null,

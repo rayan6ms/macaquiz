@@ -216,8 +216,8 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
               {t("room.quizPicker.none")}
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-              <div className="grid gap-3">
+            <div className="grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
+              <div className="grid auto-rows-max content-start gap-3 self-start">
                 {filtered.map((quiz) => {
                   const isActive = quiz.id === activeId;
                   const isSelected = quiz.id === selectedQuizId;

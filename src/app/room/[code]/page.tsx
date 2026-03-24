@@ -128,6 +128,25 @@ export default function RoomPage() {
 
   const { state, me, isHost, connectionStatus, actions } = useRoomSocket(roomCode);
   const room = state.room;
+  const phase = room?.game.phase ?? "lobby";
+  const activePhaseDuration = room
+    ? (() => {
+      switch (phase) {
+        case "countdown":
+          return room.game.countdownDurationSec * 1000;
+        case "question":
+          return room.game.questionDurationSec * 1000;
+        case "locked":
+          return room.game.lockDurationSec * 1000;
+        case "reveal":
+          return room.game.revealDurationSec * 1000;
+        case "leaderboard":
+          return room.game.leaderboardDurationSec * 1000;
+        default:
+          return 0;
+      }
+    })()
+    : 0;
   const phaseLabels = useMemo(
     () => ({
       lobby: t("room.phase.lobby"),
@@ -163,6 +182,7 @@ export default function RoomPage() {
   const [settingsDraft, setSettingsDraft] = useState<RoomSettingsDraft | null>(null);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
+  const [displayTimeRemainingMs, setDisplayTimeRemainingMs] = useState(0);
 
   const hasRequestedJoin = useRef(false);
   const previousHostId = useRef<string | null>(null);
@@ -506,6 +526,18 @@ export default function RoomPage() {
     setLiveMessage(t("room.notice.answerSubmitted"));
   }
 
+  async function handleClearAnswer(questionIndex: number) {
+    if (answerSubmitting) return;
+    setAnswerSubmitting(true);
+    const res = await actions.clearAnswer(questionIndex);
+    setAnswerSubmitting(false);
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+      return;
+    }
+    setLiveMessage(t("room.notice.answerCleared"));
+  }
+
   function handleAnswerOptionKeyDown(
     index: number,
     event: KeyboardEvent<HTMLButtonElement>
@@ -590,6 +622,49 @@ export default function RoomPage() {
       setLiveMessage(t("room.notice.secondsRemaining", { phase: label, seconds }));
     }
   }, [room?.game.phase, state.timeRemainingMs, room, getPhaseLabel, t]);
+
+  useEffect(() => {
+    if (!room) {
+      setDisplayTimeRemainingMs(0);
+      return;
+    }
+
+    if (room.game.paused) {
+      setDisplayTimeRemainingMs(room.game.pauseRemainingMs ?? state.timeRemainingMs);
+      return;
+    }
+
+    if (!room.game.phaseEndsAt || activePhaseDuration === 0) {
+      setDisplayTimeRemainingMs(0);
+      return;
+    }
+
+    let frameId = 0;
+
+    const update = () => {
+      const next = Math.max(0, room.game.phaseEndsAt! - Date.now());
+      setDisplayTimeRemainingMs(next);
+      if (next > 0) {
+        frameId = window.requestAnimationFrame(update);
+      }
+    };
+
+    update();
+
+    return () => {
+      if (frameId) {
+        window.cancelAnimationFrame(frameId);
+      }
+    };
+  }, [
+    activePhaseDuration,
+    room,
+    room?.game.pauseRemainingMs,
+    room?.game.paused,
+    room?.game.phaseChangeId,
+    room?.game.phaseEndsAt,
+    state.timeRemainingMs,
+  ]);
 
   if (state.roomErrorCode === "ROOM_NOT_FOUND") {
     return <RoomNotFoundView roomCode={roomCode} />;
@@ -697,7 +772,6 @@ export default function RoomPage() {
     );
   }
 
-  const phase = room.game.phase;
   const question = room.game.question;
   const answered = room.game.answeredBy.includes(state.playerId ?? "");
   const questionIndex = room.game.currentQuestionIndex;
@@ -711,31 +785,19 @@ export default function RoomPage() {
   const hasMinPlayers = connectedActivePlayers >= minPlayersToStart;
   const meIsSpectator = me?.role === "spectator";
   const settingsForm = settingsDraft ?? buildSettingsDraft(room);
-
-  const activePhaseDuration = (() => {
-    switch (phase) {
-      case "countdown":
-        return room.game.countdownDurationSec * 1000;
-      case "question":
-        return room.game.questionDurationSec * 1000;
-      case "locked":
-        return room.game.lockDurationSec * 1000;
-      case "reveal":
-        return room.game.revealDurationSec * 1000;
-      case "leaderboard":
-        return room.game.leaderboardDurationSec * 1000;
-      default:
-        return 0;
-    }
-  })();
+  const settingsControlClass =
+    "grid min-w-0 gap-2 rounded-[24px] border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm";
+  const settingsSelectClass =
+    "min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-slate-400";
+  const settingsRangeClass = "w-full min-w-0 accent-slate-900";
 
   const timerProgress = activePhaseDuration
-    ? Math.max(0, Math.min(1, state.timeRemainingMs / activePhaseDuration))
+    ? Math.max(0, Math.min(1, displayTimeRemainingMs / activePhaseDuration))
     : 0;
 
-  const topFive =
-    state.leaderboard?.topN ??
-    scoreboard.slice(0, 5).map((entry) => ({
+  const leaderboardEntries =
+    state.leaderboard?.full ??
+    scoreboard.map((entry) => ({
       playerId: entry.id,
       nickname: entry.nickname,
       score: entry.score,
@@ -761,6 +823,7 @@ export default function RoomPage() {
   const rematchVotes = room.game.rematchVotes;
   const rematchVotesRequired = room.game.rematchVotesRequired;
   const hasVotedRematch = Boolean(state.playerId && rematchVotes.includes(state.playerId));
+  const currentAnswer = answered ? state.yourAnswer : null;
   const answerTargetCount = Math.max(
     room.game.answeredBy.length,
     room.players.filter(
@@ -915,45 +978,116 @@ export default function RoomPage() {
               </Card>
             ) : null}
 
-            <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+            <div className="grid gap-6 lg:grid-cols-[1.28fr_0.92fr]">
               <div className="grid gap-6">
-                <Card>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
+                <Card className="overflow-hidden">
+                  <div className="grid gap-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
-                        {t("room.share")}
+                        {t("room.quiz.label")}
                       </p>
-                      <h2 className="mt-2 text-3xl font-semibold text-slate-900">
-                        {roomCode}
-                      </h2>
+                      <span
+                        className={clsx(
+                          "rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em]",
+                          quizPreview
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-800"
+                        )}
+                      >
+                        {quizPreview ? t("room.quiz.ready") : t("room.quiz.waiting")}
+                      </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(roomCode, t("room.codeInput.label"))}
-                      className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-700"
-                    >
-                      {t("room.share.tapCopy")}
-                    </button>
-                  </div>
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleCopy(joinUrl, t("room.share.linkLabel"))}
-                    >
-                      {t("room.share.copyLink")}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleCopy(roomCode, t("room.codeInput.label"))}
-                    >
-                      {t("room.share.copyCode")}
-                    </Button>
-                  </div>
-                  <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-5">
-                    <QRCodeSVG value={joinUrl} size={140} bgColor="#ffffff" fgColor="#0f172a" />
-                    <p className="text-xs text-slate-500">{t("room.share.scan")}</p>
+
+                    <div className="grid gap-4">
+                      <div>
+                        <h2 className="max-w-4xl text-2xl font-semibold text-slate-900 sm:text-3xl">
+                          {quizPreview?.title ?? t("room.quiz.none")}
+                        </h2>
+                        <p className="mt-2 max-w-3xl text-sm text-slate-600">
+                          {quizPreview ? t("room.quiz.ready") : t("room.quiz.pick")}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
+                        {quizPreview ? (
+                          <>
+                            <span className="rounded-full bg-slate-100 px-3 py-1.5">
+                              {t("room.quiz.count", { count: quizPreview.questionCount })}
+                            </span>
+                            {quizPreview.group ? (
+                              <span className="rounded-full bg-white px-3 py-1.5 text-slate-700 ring-1 ring-slate-200">
+                                {quizPreview.group}
+                              </span>
+                            ) : null}
+                            {quizPreview.hasImages ? (
+                              <span className="rounded-full bg-amber-100 px-3 py-1.5 text-amber-800">
+                                {t("room.quizPicker.includesImages")}
+                              </span>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </div>
+
+                      {quizPreview?.firstQuestionImage ? (
+                        <div className="relative min-h-[240px] overflow-hidden rounded-[24px] border border-slate-200 bg-[linear-gradient(145deg,#dbeafe,#fef3c7,#fde68a)]">
+                          <Image
+                            src={quizPreview.firstQuestionImage}
+                            alt={quizPreview.title}
+                            fill
+                            className="object-cover"
+                            sizes="(max-width: 1024px) 100vw, 720px"
+                            priority={false}
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-transparent" />
+                          <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-white/70">
+                              {t("room.quiz.label")}
+                            </p>
+                            <p className="mt-2 text-base font-semibold leading-tight">
+                              {quizPreview.title}
+                            </p>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {quizPreview?.firstQuestionPrompt ? (
+                        <div className="rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+                          “{quizPreview.firstQuestionPrompt}”
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {isHost ? (
+                      <div className="grid gap-3">
+                        <div className="flex flex-col gap-3 sm:flex-row">
+                          <Button
+                            variant="secondary"
+                            className="sm:flex-1"
+                            onClick={() => setQuizPickerOpen(true)}
+                          >
+                            {t("room.quiz.choose")}
+                          </Button>
+                          <Button
+                            className="sm:flex-1"
+                            onClick={handleStartGame}
+                            disabled={!room.game.selectedQuizId || !hasMinPlayers}
+                          >
+                            {t("room.quiz.start")}
+                          </Button>
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          {t("room.quiz.startRule", {
+                            min: minPlayersToStart,
+                            suffix: minPlayersToStart === 1 ? "" : "s",
+                            connected: connectedActivePlayers,
+                          })}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                        {t("room.quiz.waitHost")}
+                      </div>
+                    )}
                   </div>
                 </Card>
 
@@ -1045,67 +1179,61 @@ export default function RoomPage() {
               </div>
 
               <div className="grid gap-6">
-                <Card className="bg-slate-900 text-white">
-                  <h2 className="text-lg font-semibold">{t("room.quiz.title")}</h2>
-                  <p className="mt-2 text-sm text-slate-300">
-                    {quizPreview ? t("room.quiz.ready") : t("room.quiz.waiting")}
-                  </p>
-                  <div className="mt-6 rounded-2xl bg-white/10 px-5 py-4">
-                    <div className="text-xs uppercase tracking-[0.3em] text-slate-300">
-                      {t("room.quiz.label")}
-                    </div>
-                    <div className="mt-2 text-xl font-semibold">
-                      {quizPreview?.title ?? t("room.quiz.none")}
-                    </div>
-                    <div className="mt-2 text-xs text-slate-300">
-                      {quizPreview
-                        ? t("room.quiz.count", { count: quizPreview.questionCount })
-                        : t("room.quiz.pick")}
-                    </div>
-                  </div>
-                  {isHost ? (
-                    <div className="mt-6 grid gap-3">
-                      <Button variant="secondary" onClick={() => setQuizPickerOpen(true)}>
-                        {t("room.quiz.choose")}
-                      </Button>
-                      <Button
-                        onClick={handleStartGame}
-                        disabled={!room.game.selectedQuizId || !hasMinPlayers}
-                      >
-                        {t("room.quiz.start")}
-                      </Button>
-                      <p className="text-xs text-slate-300">
-                        {t("room.quiz.startRule", {
-                          min: minPlayersToStart,
-                          suffix: minPlayersToStart === 1 ? "" : "s",
-                          connected: connectedActivePlayers,
-                        })}
+                <Card>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+                        {t("room.share")}
                       </p>
+                      <h2 className="mt-2 text-3xl font-semibold text-slate-900">{roomCode}</h2>
                     </div>
-                  ) : (
-                    <div className="mt-6 rounded-2xl border border-white/20 px-4 py-3 text-sm text-slate-200">
-                      {t("room.quiz.waitHost")}
-                    </div>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(roomCode, t("room.codeInput.label"))}
+                      className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-700"
+                    >
+                      {t("room.share.tapCopy")}
+                    </button>
+                  </div>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleCopy(joinUrl, t("room.share.linkLabel"))}
+                    >
+                      {t("room.share.copyLink")}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleCopy(roomCode, t("room.codeInput.label"))}
+                    >
+                      {t("room.share.copyCode")}
+                    </Button>
+                  </div>
+                  <div className="mt-5 flex flex-col items-center gap-3 rounded-[24px] border border-slate-200 bg-white px-4 py-4">
+                    <QRCodeSVG value={joinUrl} size={116} bgColor="#ffffff" fgColor="#0f172a" />
+                    <p className="text-center text-xs text-slate-500">{t("room.share.scan")}</p>
+                  </div>
                 </Card>
 
                 {isHost ? (
                   <>
                     <Card className="overflow-hidden">
-                      <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <h2 className="text-lg font-semibold">{t("room.settings.title")}</h2>
                           <p className="mt-1 text-sm text-slate-600">
                             {t("room.settings.subtitle")}
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
                             {settingsForm.questionDurationSec}s question · {settingsForm.revealDurationSec}s reveal
                           </div>
                           <div
                             className={clsx(
-                              "rounded-full px-3 py-1 text-xs font-semibold",
+                              "rounded-full px-3 py-1.5 text-xs font-semibold",
                               settingsDirty
                                 ? "bg-amber-100 text-amber-800"
                                 : "bg-emerald-100 text-emerald-700"
@@ -1116,11 +1244,11 @@ export default function RoomPage() {
                         </div>
                       </div>
 
-                      <div className="mt-6 grid gap-4 md:grid-cols-2">
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                      <div className="mt-5 grid gap-3 md:grid-cols-2">
+                        <label className={settingsControlClass}>
                           <div className="flex items-center justify-between gap-3">
                             <span>{t("room.settings.questionTime")}</span>
-                            <span className="text-xs font-semibold text-slate-500">
+                            <span className="text-xs font-semibold tabular-nums text-slate-500">
                               {settingsForm.questionDurationSec}s
                             </span>
                           </div>
@@ -1132,13 +1260,13 @@ export default function RoomPage() {
                             onChange={(event) =>
                               updateSettings({ questionDurationSec: Number(event.target.value) })
                             }
-                            className="w-full min-w-0 accent-slate-900"
+                            className={settingsRangeClass}
                           />
                         </label>
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                        <label className={settingsControlClass}>
                           <div className="flex items-center justify-between gap-3">
                             <span>{t("room.settings.revealTime")}</span>
-                            <span className="text-xs font-semibold text-slate-500">
+                            <span className="text-xs font-semibold tabular-nums text-slate-500">
                               {settingsForm.revealDurationSec}s
                             </span>
                           </div>
@@ -1150,27 +1278,27 @@ export default function RoomPage() {
                             onChange={(event) =>
                               updateSettings({ revealDurationSec: Number(event.target.value) })
                             }
-                            className="w-full min-w-0 accent-slate-900"
+                            className={settingsRangeClass}
                           />
                         </label>
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                        <label className={settingsControlClass}>
                           <span>{t("room.settings.scoring")}</span>
                           <select
                             value={settingsForm.scoringMode}
                             onChange={(event) =>
                               updateSettings({ scoringMode: event.target.value as ScoringMode })
                             }
-                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                            className={settingsSelectClass}
                           >
                             <option value="speed">{t("room.settings.scoring.speed")}</option>
                             <option value="flat">{t("room.settings.scoring.flat")}</option>
                             <option value="none">{t("room.settings.scoring.none")}</option>
                           </select>
                         </label>
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                        <label className={settingsControlClass}>
                           <div className="flex items-center justify-between gap-3">
                             <span>{t("room.settings.minPlayers")}</span>
-                            <span className="text-xs font-semibold text-slate-500">
+                            <span className="text-xs font-semibold tabular-nums text-slate-500">
                               {settingsForm.minPlayersToStart}
                             </span>
                           </div>
@@ -1182,20 +1310,17 @@ export default function RoomPage() {
                             onChange={(event) =>
                               updateSettings({ minPlayersToStart: Number(event.target.value) })
                             }
-                            className="w-full min-w-0 accent-slate-900"
+                            className={settingsRangeClass}
                           />
                         </label>
-                      </div>
-
-                      <div className="mt-4 grid gap-4 md:grid-cols-2">
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                        <label className={settingsControlClass}>
                           <span>{t("room.settings.lateJoinPolicy")}</span>
                           <select
                             value={settingsForm.lateJoinPolicy}
                             onChange={(event) =>
                               updateSettings({ lateJoinPolicy: event.target.value as LateJoinPolicy })
                             }
-                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                            className={settingsSelectClass}
                           >
                             <option value="next_question">
                               {t("room.settings.lateJoin.next_question")}
@@ -1206,14 +1331,14 @@ export default function RoomPage() {
                             <option value="blocked">{t("room.settings.lateJoin.blocked")}</option>
                           </select>
                         </label>
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                        <label className={settingsControlClass}>
                           <span>{t("room.settings.roomPrivacy")}</span>
                           <select
                             value={settingsForm.roomPrivacy}
                             onChange={(event) =>
                               updateSettings({ roomPrivacy: event.target.value as RoomPrivacy })
                             }
-                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                            className={settingsSelectClass}
                           >
                             <option value="public">{t("room.settings.privacy.public")}</option>
                             <option value="private">{t("room.settings.privacy.private")}</option>
@@ -1222,20 +1347,20 @@ export default function RoomPage() {
                             </option>
                           </select>
                         </label>
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                        <label className={settingsControlClass}>
                           <span>{t("room.settings.teamMode")}</span>
                           <select
                             value={settingsForm.teamModeEnabled ? "on" : "off"}
                             onChange={(event) =>
                               updateSettings({ teamModeEnabled: event.target.value === "on" })
                             }
-                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                            className={settingsSelectClass}
                           >
                             <option value="off">{t("room.settings.disabled")}</option>
                             <option value="on">{t("room.settings.enabled")}</option>
                           </select>
                         </label>
-                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                        <label className={settingsControlClass}>
                           <span>{t("room.settings.teamCount")}</span>
                           <select
                             value={settingsForm.teamCount}
@@ -1243,7 +1368,7 @@ export default function RoomPage() {
                               updateSettings({ teamCount: Number(event.target.value) })
                             }
                             disabled={!settingsForm.teamModeEnabled}
-                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-60"
+                            className={`${settingsSelectClass} disabled:opacity-60`}
                           >
                             <option value={2}>{t("room.settings.teams2")}</option>
                             <option value={3}>{t("room.settings.teams3")}</option>
@@ -1252,7 +1377,7 @@ export default function RoomPage() {
                         </label>
                       </div>
 
-                      <div className="mt-4 grid gap-4 rounded-3xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+                      <div className="mt-3 grid gap-3 rounded-[24px] border border-slate-200 bg-white px-4 py-4 shadow-sm">
                         <label className="inline-flex items-center gap-3 text-sm font-semibold text-slate-700">
                           <input
                             type="checkbox"
@@ -1260,6 +1385,7 @@ export default function RoomPage() {
                             onChange={(event) =>
                               updateSettings({ hostApprovalRequired: event.target.checked })
                             }
+                            className="size-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
                           />
                           {t("room.settings.hostApproval")}
                         </label>
@@ -1271,26 +1397,30 @@ export default function RoomPage() {
                               onChange={(event) =>
                                 updateSettings({ inviteCode: event.target.value.toUpperCase() })
                               }
-                              className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm tracking-wider"
+                              className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tracking-wider text-slate-800 outline-none transition focus:border-slate-400"
                               maxLength={12}
                             />
                           </label>
                         ) : null}
                       </div>
 
-                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="mt-4 grid gap-3">
                         <p className="text-xs text-slate-500">
                           {t("room.settings.serverEnforced")}
                         </p>
-                        <div className="flex flex-wrap gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                           <Button
                             variant="secondary"
+                            size="sm"
+                            className="min-w-[7.5rem]"
                             onClick={handleResetSettings}
                             disabled={!settingsDirty || settingsSaving}
                           >
                             {t("room.settings.reset")}
                           </Button>
                           <Button
+                            size="sm"
+                            className="min-w-[8.5rem]"
                             onClick={handleSaveSettings}
                             disabled={!settingsDirty || settingsSaving}
                           >
@@ -1385,10 +1515,10 @@ export default function RoomPage() {
                     className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-white"
                     aria-live="off"
                     aria-label={t("room.progress.timerAria", {
-                      seconds: Math.ceil(state.timeRemainingMs / 1000),
+                      seconds: Math.ceil(displayTimeRemainingMs / 1000),
                     })}
                   >
-                    {Math.ceil(state.timeRemainingMs / 1000)}s
+                    {Math.ceil(displayTimeRemainingMs / 1000)}s
                   </span>
                 ) : null}
                 <span
@@ -1415,8 +1545,8 @@ export default function RoomPage() {
               aria-valuenow={Math.round(timerProgress * 100)}
             >
               <div
-                className="h-full rounded-full bg-slate-900 transition-[width] duration-200 motion-reduce:transition-none"
-                style={{ width: `${timerProgress * 100}%` }}
+                className="h-full origin-left rounded-full bg-slate-900 transition-transform duration-200 ease-linear will-change-transform motion-reduce:transition-none"
+                style={{ transform: `scaleX(${timerProgress})` }}
               />
             </div>
 
@@ -1473,7 +1603,7 @@ export default function RoomPage() {
               </Card>
             ) : null}
 
-            {phase === "question" && question ? (
+            {(phase === "question" || phase === "locked") && question ? (
               <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
                 <Card>
                   <div className="flex items-center justify-between">
@@ -1507,6 +1637,18 @@ export default function RoomPage() {
                       {t("room.question.paused")}
                     </div>
                   ) : null}
+                  {phase === "locked" ? (
+                    <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+                      <p>{t("room.locked.subtitle")}</p>
+                      {currentAnswer ? (
+                        <p className="mt-2 font-semibold">
+                          {t("room.locked.choice", { choice: currentAnswer })}
+                        </p>
+                      ) : (
+                        <p className="mt-2 font-semibold">{t("room.locked.none")}</p>
+                      )}
+                    </div>
+                  ) : null}
                 </Card>
 
                 <Card>
@@ -1517,9 +1659,13 @@ export default function RoomPage() {
                     aria-label={t("room.answers.groupLabel")}
                   >
                     {question.options.map((option, index) => {
-                      const isSelected = state.yourAnswer === option.id;
+                      const isSelected = currentAnswer === option.id;
                       const disabled =
-                        answered || isPaused || answerSubmitting || waitingForNextQuestion || meIsSpectator;
+                        phase !== "question" ||
+                        isPaused ||
+                        answerSubmitting ||
+                        waitingForNextQuestion ||
+                        meIsSpectator;
                       return (
                         <button
                           key={option.id}
@@ -1530,26 +1676,38 @@ export default function RoomPage() {
                           type="button"
                           role="radio"
                           aria-checked={isSelected}
-                          onClick={() => handleSubmitAnswer(questionIndex, option.id)}
+                          onClick={() =>
+                            isSelected
+                              ? handleClearAnswer(questionIndex)
+                              : handleSubmitAnswer(questionIndex, option.id)
+                          }
                           onKeyDown={(event) => handleAnswerOptionKeyDown(index, event)}
                           disabled={disabled}
                           className={clsx(
                             "min-h-14 rounded-2xl border px-4 py-4 text-left text-base font-semibold shadow-sm transition motion-reduce:transition-none",
-                            disabled
-                              ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
-                              : "border-slate-200 bg-white hover:-translate-y-0.5 active:translate-y-0",
-                            isSelected && "border-slate-900 bg-slate-900 text-white"
+                            isSelected
+                              ? "border-slate-950 bg-slate-950 text-slate-50 shadow-[0_18px_40px_-22px_rgba(15,23,42,0.95)]"
+                              : disabled
+                                ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
+                                : "border-slate-200 bg-white text-slate-900 hover:-translate-y-0.5 active:translate-y-0"
                           )}
                         >
                           <div
                             className={clsx(
                               "text-xs uppercase tracking-[0.3em]",
-                              isSelected ? "text-slate-200" : "text-slate-500"
+                              isSelected ? "text-slate-300" : "text-slate-500"
                             )}
                           >
                             {option.id}
                           </div>
-                          <div className="mt-2 text-lg">{option.text}</div>
+                          <div
+                            className={clsx(
+                              "mt-2 text-lg",
+                              isSelected ? "text-white" : "text-slate-900"
+                            )}
+                          >
+                            {option.text}
+                          </div>
                         </button>
                       );
                     })}
@@ -1559,31 +1717,22 @@ export default function RoomPage() {
                       {t("room.answers.submitting")}
                     </div>
                   ) : null}
-                  {answered ? (
-                    <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                      {t("room.answers.submitted")}
+                  {phase === "question" && currentAnswer ? (
+                    <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+                      <p>{t("room.answers.submitted")}</p>
+                      {!isPaused && !waitingForNextQuestion && !meIsSpectator ? (
+                        <button
+                          type="button"
+                          onClick={() => handleClearAnswer(questionIndex)}
+                          className="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-sky-950 underline underline-offset-4"
+                        >
+                          {t("room.answers.clear")}
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                 </Card>
               </div>
-            ) : null}
-
-            {phase === "locked" ? (
-              <Card>
-                <h2 className="text-lg font-semibold">{t("room.locked.title")}</h2>
-                <p className="mt-2 text-sm text-slate-600">
-                  {t("room.locked.subtitle")}
-                </p>
-                {state.yourAnswer ? (
-                  <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
-                    {t("room.locked.choice", { choice: state.yourAnswer })}
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                    {t("room.locked.none")}
-                  </div>
-                )}
-              </Card>
             ) : null}
 
             {phase === "reveal" && question ? (
@@ -1597,7 +1746,7 @@ export default function RoomPage() {
                     {question.options.map((option) => {
                       const isCorrect = option.id === room.game.correctOptionId;
                       const isChoice =
-                        option.id === (state.answerResult?.yourChoice ?? state.yourAnswer);
+                        option.id === (state.answerResult?.yourChoice ?? currentAnswer);
                       return (
                         <div
                           key={option.id}
@@ -1633,7 +1782,7 @@ export default function RoomPage() {
                 <Card>
                   <h2 className="text-lg font-semibold">{t("room.leaderboard.title")}</h2>
                   <div className="mt-4 grid gap-3">
-                    {topFive.map((entry, idx) => (
+                    {leaderboardEntries.map((entry, idx) => (
                       <ScoreRow
                         key={entry.playerId}
                         rank={idx + 1}
@@ -1682,7 +1831,7 @@ export default function RoomPage() {
                 <h2 className="text-lg font-semibold">{t("room.leaderboard.title")}</h2>
                 <p className="mt-2 text-sm text-slate-600">{t("room.leaderboard.roundScores")}</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {topFive.map((entry, idx) => (
+                  {leaderboardEntries.map((entry, idx) => (
                     <ScoreRow
                       key={entry.playerId}
                       rank={idx + 1}

@@ -15,6 +15,7 @@ import type {
 import {
   advanceGame,
   assignPlayerTeam,
+  clearAnswer,
   createRoom,
   endGame,
   getRoomState,
@@ -430,6 +431,7 @@ async function emitLeaderboardUpdate(
         : null;
     socket.emit("leaderboard:update", {
       topN,
+      full: leaderboard,
       you: playerRank,
       teamTopN,
       yourTeam,
@@ -1436,6 +1438,40 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
         socket.emit("answer:accepted", {
           questionIndex: result.room.game.currentQuestionIndex,
         });
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, phase: true });
+      });
+
+      onTrackedEvent(socket, "answer:clear", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "answer:clear");
+          return;
+        }
+        const ip = socketIp(socket);
+        const answerRateError = await enforceSocketRateLimits(socket, "answer:submit", [
+          {
+            namespace: "socket:answer:submit:token_room",
+            key: `${authRoom.playerToken}:${authRoom.code}`,
+            limit: 6,
+            windowMs: 1000,
+          },
+          {
+            namespace: "socket:answer:submit:ip_room",
+            key: `${ip}:${authRoom.code}`,
+            limit: 20,
+            windowMs: 1000,
+          },
+        ]);
+        if (answerRateError) {
+          emitAndAckGameError(socket, ack, answerRateError, "answer:clear");
+          return;
+        }
+        const result = await clearAnswer(authRoom.code, authRoom.playerId);
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "answer:clear");
+          return;
+        }
+        ack?.(result);
         queueRoomBroadcast(io, authRoom.code, { snapshot: true, phase: true });
       });
 
