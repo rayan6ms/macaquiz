@@ -17,6 +17,7 @@ export type MotionPreference = "system" | "full" | "reduced" | "off";
 type StoredPrefs = {
   motionPreference: MotionPreference;
   audioEnabled: boolean;
+  clickAudioEnabled: boolean;
   hostTipsDismissed: boolean;
   playerTipsDismissed: boolean;
 };
@@ -27,6 +28,8 @@ type UiPreferencesContextValue = {
   setMotionPreference: (next: MotionPreference) => void;
   audioEnabled: boolean;
   setAudioEnabled: (next: boolean) => void;
+  clickAudioEnabled: boolean;
+  setClickAudioEnabled: (next: boolean) => void;
   hostTipsDismissed: boolean;
   dismissHostTips: () => void;
   playerTipsDismissed: boolean;
@@ -37,6 +40,7 @@ type UiPreferencesContextValue = {
 const DEFAULT_PREFS: StoredPrefs = {
   motionPreference: "system",
   audioEnabled: true,
+  clickAudioEnabled: true,
   hostTipsDismissed: false,
   playerTipsDismissed: false,
 };
@@ -57,6 +61,7 @@ function readPrefs(): StoredPrefs {
           ? parsed.motionPreference
           : "system",
       audioEnabled: parsed.audioEnabled ?? true,
+      clickAudioEnabled: parsed.clickAudioEnabled ?? true,
       hostTipsDismissed: parsed.hostTipsDismissed ?? false,
       playerTipsDismissed: parsed.playerTipsDismissed ?? false,
     };
@@ -79,7 +84,14 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   });
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const { motionPreference, audioEnabled, hostTipsDismissed, playerTipsDismissed } = prefs;
+  const clickAudioRef = useRef<HTMLAudioElement | null>(null);
+  const {
+    motionPreference,
+    audioEnabled,
+    clickAudioEnabled,
+    hostTipsDismissed,
+    playerTipsDismissed,
+  } = prefs;
 
   const setMotionPreference = useCallback((next: MotionPreference) => {
     setPrefs((prev) => ({ ...prev, motionPreference: next }));
@@ -87,6 +99,9 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
 
   const setAudioEnabled = useCallback((next: boolean) => {
     setPrefs((prev) => ({ ...prev, audioEnabled: next }));
+  }, []);
+  const setClickAudioEnabled = useCallback((next: boolean) => {
+    setPrefs((prev) => ({ ...prev, clickAudioEnabled: next }));
   }, []);
 
   useEffect(() => {
@@ -110,6 +125,31 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
   useEffect(() => {
     document.documentElement.dataset.motion = effectiveMotion;
   }, [effectiveMotion]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleButtonClick = (event: MouseEvent) => {
+      if (!clickAudioEnabled) return;
+      if (audioEnabled === false) return;
+
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const button = target.closest("button");
+      if (!button) return;
+      if (button.closest("[data-click-sfx='off']")) return;
+
+      const audio = clickAudioRef.current ?? new Audio("/sfx/click.mp3");
+      clickAudioRef.current = audio;
+      audio.currentTime = 0;
+      void audio.play().catch(() => {});
+    };
+
+    window.addEventListener("click", handleButtonClick, { capture: true });
+    return () => {
+      window.removeEventListener("click", handleButtonClick, { capture: true });
+    };
+  }, [audioEnabled, clickAudioEnabled]);
 
   const dismissHostTips = useCallback(() => {
     setPrefs((prev) => ({ ...prev, hostTipsDismissed: true }));
@@ -161,6 +201,8 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
       setMotionPreference,
       audioEnabled,
       setAudioEnabled,
+      clickAudioEnabled,
+      setClickAudioEnabled,
       hostTipsDismissed,
       dismissHostTips,
       playerTipsDismissed,
@@ -173,6 +215,8 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
       setMotionPreference,
       audioEnabled,
       setAudioEnabled,
+      clickAudioEnabled,
+      setClickAudioEnabled,
       hostTipsDismissed,
       dismissHostTips,
       playerTipsDismissed,

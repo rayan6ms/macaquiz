@@ -52,7 +52,11 @@ type SessionPayload = {
   exp: number;
 };
 
-type RequestLike = { headers: Headers };
+type RequestLike = {
+  headers: Headers;
+  method?: string;
+  url?: string;
+};
 
 const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60;
 const REQUIRED_ROLE_BY_CAPABILITY: Record<AdminCapability, AdminRole> = {
@@ -245,6 +249,98 @@ function sessionIdentityFromRequest(request: RequestLike): AdminIdentity | null 
     authType: "session",
     source: ADMIN_SESSION_COOKIE,
   };
+}
+
+function firstForwardedValue(value: string | null) {
+  return value?.split(",")[0]?.trim() ?? "";
+}
+
+function getRequestOrigin(request: RequestLike) {
+  const requestUrl = request.url ? new URL(request.url) : null;
+  const host =
+    firstForwardedValue(request.headers.get("x-forwarded-host")) ||
+    request.headers.get("host")?.trim() ||
+    requestUrl?.host ||
+    "";
+  const protocol =
+    firstForwardedValue(request.headers.get("x-forwarded-proto")) ||
+    requestUrl?.protocol.replace(/:$/, "") ||
+    "";
+
+  if (!host || !protocol) return null;
+  return `${protocol}://${host}`;
+}
+
+function getSourceOrigin(request: RequestLike) {
+  const origin = request.headers.get("origin")?.trim();
+  if (origin) return origin;
+
+  const referer = request.headers.get("referer")?.trim();
+  if (!referer) return "";
+
+  try {
+    return new URL(referer).origin;
+  } catch {
+    return "";
+  }
+}
+
+export function authorizeAdminOrigin(
+  request: RequestLike
+):
+  | { ok: true }
+  | { ok: false; status: number; reason: "invalid_origin"; message: string } {
+  const expectedOrigin = getRequestOrigin(request);
+  if (!expectedOrigin) {
+    return {
+      ok: false,
+      status: 403,
+      reason: "invalid_origin",
+      message: "Origin validation failed.",
+    };
+  }
+
+  const sourceOrigin = getSourceOrigin(request);
+  if (!sourceOrigin) {
+    return {
+      ok: false,
+      status: 403,
+      reason: "invalid_origin",
+      message: "Origin header is required for this request.",
+    };
+  }
+
+  if (sourceOrigin !== expectedOrigin) {
+    return {
+      ok: false,
+      status: 403,
+      reason: "invalid_origin",
+      message: "Cross-origin admin request denied.",
+    };
+  }
+
+  return { ok: true };
+}
+
+export function authorizeAdminSessionMutation(
+  request: RequestLike,
+  identity: AdminIdentity
+): AdminAuthResult {
+  if (identity.authType !== "session") {
+    return { ok: true, identity };
+  }
+
+  const origin = authorizeAdminOrigin(request);
+  if (!origin.ok) {
+    return {
+      ok: false,
+      status: origin.status,
+      reason: "forbidden",
+      message: origin.message,
+    };
+  }
+
+  return { ok: true, identity };
 }
 
 export function extractAdminToken(headers: Headers) {

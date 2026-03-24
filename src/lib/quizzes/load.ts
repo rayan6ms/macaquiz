@@ -1,12 +1,11 @@
-import path from "path";
 import type { QuizV2 } from "./types";
 import { hasCachedQuiz, loadCachedQuizById } from "./cache";
 import { isQuizPublished } from "./governance";
-
-const QUIZ_ROOT = path.join(process.cwd(), "data", "quizzes");
+import { QUIZ_DB_PATH } from "./store";
 
 export function getQuizPath(id: string) {
-  return path.join(QUIZ_ROOT, `${id}.json`);
+  void id;
+  return QUIZ_DB_PATH;
 }
 
 type QuizLoadOptions = {

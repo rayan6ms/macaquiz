@@ -24,11 +24,13 @@ import {
 import { useRoomSocket } from "../../../lib/socket/useRoomSocket";
 import type {
   LateJoinPolicy,
+  RoomState,
   RoomPrivacy,
   ScoringMode,
   TeamId,
 } from "../../../lib/realtime/events";
 import type { QuizPreview } from "../../../lib/quizzes/types";
+import { describeRecoveredRoomState } from "../../../lib/rooms/recovery";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { useUiPreferences } from "../../../lib/preferences/provider";
@@ -60,6 +62,49 @@ function ScoreRow({
         {score}
       </span>
     </div>
+  );
+}
+
+type RoomSettingsDraft = {
+  questionDurationSec: number;
+  revealDurationSec: number;
+  scoringMode: ScoringMode;
+  minPlayersToStart: number;
+  lateJoinPolicy: LateJoinPolicy;
+  roomPrivacy: RoomPrivacy;
+  hostApprovalRequired: boolean;
+  inviteCode: string;
+  teamModeEnabled: boolean;
+  teamCount: number;
+};
+
+function buildSettingsDraft(room: RoomState): RoomSettingsDraft {
+  return {
+    questionDurationSec: room.game.questionDurationSec,
+    revealDurationSec: room.game.revealDurationSec,
+    scoringMode: room.game.scoringMode,
+    minPlayersToStart: room.game.minPlayersToStart,
+    lateJoinPolicy: room.game.lateJoinPolicy,
+    roomPrivacy: room.game.roomPrivacy,
+    hostApprovalRequired: room.game.hostApprovalRequired,
+    inviteCode: room.game.inviteCode ?? "",
+    teamModeEnabled: room.game.teamModeEnabled,
+    teamCount: room.game.teamCount,
+  };
+}
+
+function settingsDraftEquals(a: RoomSettingsDraft, b: RoomSettingsDraft) {
+  return (
+    a.questionDurationSec === b.questionDurationSec &&
+    a.revealDurationSec === b.revealDurationSec &&
+    a.scoringMode === b.scoringMode &&
+    a.minPlayersToStart === b.minPlayersToStart &&
+    a.lateJoinPolicy === b.lateJoinPolicy &&
+    a.roomPrivacy === b.roomPrivacy &&
+    a.hostApprovalRequired === b.hostApprovalRequired &&
+    a.inviteCode === b.inviteCode &&
+    a.teamModeEnabled === b.teamModeEnabled &&
+    a.teamCount === b.teamCount
   );
 }
 
@@ -115,19 +160,22 @@ export default function RoomPage() {
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
   const [rankDelta, setRankDelta] = useState<number | null>(null);
   const [reconnectLoading, setReconnectLoading] = useState(false);
+  const [settingsDraft, setSettingsDraft] = useState<RoomSettingsDraft | null>(null);
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
 
   const hasRequestedJoin = useRef(false);
   const previousHostId = useRef<string | null>(null);
-  const previousConnection = useRef(connectionStatus);
   const previousPhase = useRef<string | null>(null);
   const previousAnnouncedSecond = useRef<number | null>(null);
   const previousRank = useRef<number | null>(null);
+  const pendingRecoverySnapshotVersion = useRef<number | null>(null);
   const answerOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const isJoined = Boolean(
     room && state.playerId && room.players.some((player) => player.id === state.playerId)
   );
-  const showJoinOverlay = !isJoined && !state.roomError;
+  const showJoinOverlay = Boolean(room && state.playerId && !isJoined && !state.roomError);
   const joinDialogRef = useDialogFocusTrap(showJoinOverlay);
   const nicknameDialogRef = useDialogFocusTrap(nicknameModalOpen);
 
@@ -137,7 +185,12 @@ export default function RoomPage() {
   }, [roomCode]);
 
   useEffect(() => {
-    if (!roomCode || hasRequestedJoin.current) return;
+    hasRequestedJoin.current = false;
+    setJoinError(null);
+  }, [roomCode]);
+
+  useEffect(() => {
+    if (!roomCode || hasRequestedJoin.current || !room || !state.playerId || isJoined) return;
     const stored = getStoredNickname().trim();
     if (!stored) return;
     hasRequestedJoin.current = true;
@@ -147,7 +200,18 @@ export default function RoomPage() {
         setJoinError(res.error.message);
       }
     })();
-  }, [roomCode, actions]);
+  }, [roomCode, room, state.playerId, isJoined, actions]);
+
+  useEffect(() => {
+    if (!room) return;
+    const nextDraft = buildSettingsDraft(room);
+    setSettingsDraft((current) => {
+      if (!current || !settingsDirty) {
+        return nextDraft;
+      }
+      return current;
+    });
+  }, [room, settingsDirty]);
 
   useEffect(() => {
     if (!room) return;
@@ -171,16 +235,36 @@ export default function RoomPage() {
   }, [room, state.playerId, pushToast, t, playSfx]);
 
   useEffect(() => {
-    const prev = previousConnection.current;
     if (connectionStatus === "reconnecting") {
       setRecoveryNotice(t("room.notice.reconnecting"));
-    } else if (prev === "reconnecting" && connectionStatus === "connected") {
-      setRecoveryNotice(t("room.notice.recovered"));
-      setLiveMessage(t("room.notice.connectionRestored"));
-      playSfx("success");
+      pendingRecoverySnapshotVersion.current = state.snapshotVersion + 1;
+      return;
     }
-    previousConnection.current = connectionStatus;
-  }, [connectionStatus, t, playSfx]);
+    if (connectionStatus !== "connected") return;
+
+    const pendingVersion = pendingRecoverySnapshotVersion.current;
+    if (pendingVersion === null || state.snapshotVersion < pendingVersion) return;
+
+    const notice =
+      describeRecoveredRoomState({
+        room,
+        playerId: state.playerId,
+        timeRemainingMs: state.timeRemainingMs,
+      }) ?? { key: "room.notice.recovered" };
+    const message = t(notice.key, notice.vars);
+    setRecoveryNotice(message);
+    setLiveMessage(message);
+    playSfx("success");
+    pendingRecoverySnapshotVersion.current = null;
+  }, [
+    connectionStatus,
+    playSfx,
+    room,
+    state.playerId,
+    state.snapshotVersion,
+    state.timeRemainingMs,
+    t,
+  ]);
 
   useEffect(() => {
     if (!room) return;
@@ -352,25 +436,61 @@ export default function RoomPage() {
     teamModeEnabled: boolean;
     teamCount: number;
   }>) {
-    if (!room) return;
+    if (!settingsDraft) return;
+    setSettingsDirty(true);
+    setSettingsDraft((current) => {
+      if (!current) return current;
+      const updated = {
+        ...current,
+        ...next,
+      };
+      if (!updated.teamModeEnabled) {
+        updated.teamCount = 2;
+      }
+      if (updated.roomPrivacy !== "invite_only") {
+        updated.inviteCode = "";
+      }
+      return updated;
+    });
+  }
 
-    const updated = {
-      questionDurationSec: next.questionDurationSec ?? room.game.questionDurationSec,
-      revealDurationSec: next.revealDurationSec ?? room.game.revealDurationSec,
-      scoringMode: next.scoringMode ?? room.game.scoringMode,
-      minPlayersToStart: next.minPlayersToStart ?? room.game.minPlayersToStart,
-      lateJoinPolicy: next.lateJoinPolicy ?? room.game.lateJoinPolicy,
-      roomPrivacy: next.roomPrivacy ?? room.game.roomPrivacy,
-      hostApprovalRequired: next.hostApprovalRequired ?? room.game.hostApprovalRequired,
-      inviteCode: next.inviteCode ?? room.game.inviteCode ?? undefined,
-      teamModeEnabled: next.teamModeEnabled ?? room.game.teamModeEnabled,
-      teamCount: next.teamCount ?? room.game.teamCount,
+  async function handleSaveSettings() {
+    if (!room || !isHost || !settingsDraft) return;
+
+    const normalizedDraft: RoomSettingsDraft = {
+      ...settingsDraft,
+      inviteCode: settingsDraft.inviteCode.trim().toUpperCase(),
     };
+    const current = buildSettingsDraft(room);
 
-    if (!isHost) return;
+    if (settingsDraftEquals(normalizedDraft, current)) {
+      setSettingsDirty(false);
+      return;
+    }
 
-    const res = await actions.updateSettings(updated);
-    if (!res.ok) pushToast(res.error.message, "error");
+    setSettingsSaving(true);
+    const res = await actions.updateSettings({
+      ...normalizedDraft,
+      inviteCode:
+        normalizedDraft.roomPrivacy === "invite_only"
+          ? normalizedDraft.inviteCode || undefined
+          : undefined,
+    });
+    setSettingsSaving(false);
+
+    if (!res.ok) {
+      pushToast(res.error.message, "error");
+      return;
+    }
+
+    setSettingsDraft(buildSettingsDraft(res.room));
+    setSettingsDirty(false);
+  }
+
+  function handleResetSettings() {
+    if (!room) return;
+    setSettingsDraft(buildSettingsDraft(room));
+    setSettingsDirty(false);
   }
 
   async function handleSubmitAnswer(questionIndex: number, optionId: string) {
@@ -590,6 +710,7 @@ export default function RoomPage() {
   const minPlayersToStart = room.game.minPlayersToStart;
   const hasMinPlayers = connectedActivePlayers >= minPlayersToStart;
   const meIsSpectator = me?.role === "spectator";
+  const settingsForm = settingsDraft ?? buildSettingsDraft(room);
 
   const activePhaseDuration = (() => {
     switch (phase) {
@@ -970,173 +1091,213 @@ export default function RoomPage() {
 
                 {isHost ? (
                   <>
-                    <Card>
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div>
-                        <h2 className="text-lg font-semibold">{t("room.settings.title")}</h2>
-                        <p className="mt-1 text-sm text-slate-600">
-                          {t("room.settings.subtitle")}
-                        </p>
+                    <Card className="overflow-hidden">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <h2 className="text-lg font-semibold">{t("room.settings.title")}</h2>
+                          <p className="mt-1 text-sm text-slate-600">
+                            {t("room.settings.subtitle")}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600">
+                            {settingsForm.questionDurationSec}s question · {settingsForm.revealDurationSec}s reveal
+                          </div>
+                          <div
+                            className={clsx(
+                              "rounded-full px-3 py-1 text-xs font-semibold",
+                              settingsDirty
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-100 text-emerald-700"
+                            )}
+                          >
+                            {settingsDirty ? t("room.settings.unsaved") : t("room.settings.synced")}
+                          </div>
+                        </div>
                       </div>
-                      <div className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600">
-                        {room.game.questionDurationSec}s question · {room.game.revealDurationSec}s reveal
-                      </div>
-                    </div>
 
-                    <div className="mt-6 grid gap-4 sm:grid-cols-4">
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.questionTime")}
-                        <input
-                          type="range"
-                          min={5}
-                          max={60}
-                          value={room.game.questionDurationSec}
-                          onChange={(event) =>
-                            updateSettings({ questionDurationSec: Number(event.target.value) })
-                          }
-                        />
-                        <span className="text-xs text-slate-500">
-                          {room.game.questionDurationSec}s
-                        </span>
-                      </label>
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.revealTime")}
-                        <input
-                          type="range"
-                          min={3}
-                          max={15}
-                          value={room.game.revealDurationSec}
-                          onChange={(event) =>
-                            updateSettings({ revealDurationSec: Number(event.target.value) })
-                          }
-                        />
-                        <span className="text-xs text-slate-500">
-                          {room.game.revealDurationSec}s
-                        </span>
-                      </label>
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.scoring")}
-                        <select
-                          value={room.game.scoringMode}
-                          onChange={(event) =>
-                            updateSettings({ scoringMode: event.target.value as ScoringMode })
-                          }
-                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                        >
-                          <option value="speed">{t("room.settings.scoring.speed")}</option>
-                          <option value="flat">{t("room.settings.scoring.flat")}</option>
-                          <option value="none">{t("room.settings.scoring.none")}</option>
-                        </select>
-                      </label>
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.minPlayers")}
-                        <input
-                          type="range"
-                          min={1}
-                          max={Math.max(1, Math.min(room.capacity, 12))}
-                          value={room.game.minPlayersToStart}
-                          onChange={(event) =>
-                            updateSettings({ minPlayersToStart: Number(event.target.value) })
-                          }
-                        />
-                        <span className="text-xs text-slate-500">
-                          {room.game.minPlayersToStart}
-                        </span>
-                      </label>
-                    </div>
-                    <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.lateJoinPolicy")}
-                        <select
-                          value={room.game.lateJoinPolicy}
-                          onChange={(event) =>
-                            updateSettings({ lateJoinPolicy: event.target.value as LateJoinPolicy })
-                          }
-                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                        >
-                          <option value="next_question">
-                            {t("room.settings.lateJoin.next_question")}
-                          </option>
-                          <option value="spectator">
-                            {t("room.settings.lateJoin.spectator")}
-                          </option>
-                          <option value="blocked">{t("room.settings.lateJoin.blocked")}</option>
-                        </select>
-                      </label>
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.roomPrivacy")}
-                        <select
-                          value={room.game.roomPrivacy}
-                          onChange={(event) =>
-                            updateSettings({ roomPrivacy: event.target.value as RoomPrivacy })
-                          }
-                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                        >
-                          <option value="public">{t("room.settings.privacy.public")}</option>
-                          <option value="private">{t("room.settings.privacy.private")}</option>
-                          <option value="invite_only">
-                            {t("room.settings.privacy.invite_only")}
-                          </option>
-                        </select>
-                      </label>
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.teamMode")}
-                        <select
-                          value={room.game.teamModeEnabled ? "on" : "off"}
-                          onChange={(event) =>
-                            updateSettings({ teamModeEnabled: event.target.value === "on" })
-                          }
-                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                        >
-                          <option value="off">{t("room.settings.disabled")}</option>
-                          <option value="on">{t("room.settings.enabled")}</option>
-                        </select>
-                      </label>
-                      <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                        {t("room.settings.teamCount")}
-                        <select
-                          value={room.game.teamCount}
-                          onChange={(event) =>
-                            updateSettings({ teamCount: Number(event.target.value) })
-                          }
-                          disabled={!room.game.teamModeEnabled}
-                          className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-60"
-                        >
-                          <option value={2}>{t("room.settings.teams2")}</option>
-                          <option value={3}>{t("room.settings.teams3")}</option>
-                          <option value={4}>{t("room.settings.teams4")}</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    <div className="mt-4 grid gap-3">
-                      <label className="inline-flex items-center gap-3 text-sm font-semibold text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={room.game.hostApprovalRequired}
-                          onChange={(event) =>
-                            updateSettings({ hostApprovalRequired: event.target.checked })
-                          }
-                        />
-                        {t("room.settings.hostApproval")}
-                      </label>
-                      {room.game.roomPrivacy === "invite_only" ? (
-                        <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                          {t("room.settings.inviteCode")}
+                      <div className="mt-6 grid gap-4 md:grid-cols-2">
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <div className="flex items-center justify-between gap-3">
+                            <span>{t("room.settings.questionTime")}</span>
+                            <span className="text-xs font-semibold text-slate-500">
+                              {settingsForm.questionDurationSec}s
+                            </span>
+                          </div>
                           <input
-                            value={room.game.inviteCode ?? ""}
+                            type="range"
+                            min={5}
+                            max={60}
+                            value={settingsForm.questionDurationSec}
                             onChange={(event) =>
-                              updateSettings({ inviteCode: event.target.value.toUpperCase() })
+                              updateSettings({ questionDurationSec: Number(event.target.value) })
                             }
-                            className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm tracking-wider"
-                            maxLength={12}
+                            className="w-full min-w-0 accent-slate-900"
                           />
                         </label>
-                      ) : null}
-                    </div>
-                      <p className="mt-4 text-xs text-slate-500">
-                        {t("room.settings.serverEnforced")}
-                      </p>
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <div className="flex items-center justify-between gap-3">
+                            <span>{t("room.settings.revealTime")}</span>
+                            <span className="text-xs font-semibold text-slate-500">
+                              {settingsForm.revealDurationSec}s
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={3}
+                            max={15}
+                            value={settingsForm.revealDurationSec}
+                            onChange={(event) =>
+                              updateSettings({ revealDurationSec: Number(event.target.value) })
+                            }
+                            className="w-full min-w-0 accent-slate-900"
+                          />
+                        </label>
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <span>{t("room.settings.scoring")}</span>
+                          <select
+                            value={settingsForm.scoringMode}
+                            onChange={(event) =>
+                              updateSettings({ scoringMode: event.target.value as ScoringMode })
+                            }
+                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                          >
+                            <option value="speed">{t("room.settings.scoring.speed")}</option>
+                            <option value="flat">{t("room.settings.scoring.flat")}</option>
+                            <option value="none">{t("room.settings.scoring.none")}</option>
+                          </select>
+                        </label>
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <div className="flex items-center justify-between gap-3">
+                            <span>{t("room.settings.minPlayers")}</span>
+                            <span className="text-xs font-semibold text-slate-500">
+                              {settingsForm.minPlayersToStart}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={1}
+                            max={Math.max(1, Math.min(room.capacity, 12))}
+                            value={settingsForm.minPlayersToStart}
+                            onChange={(event) =>
+                              updateSettings({ minPlayersToStart: Number(event.target.value) })
+                            }
+                            className="w-full min-w-0 accent-slate-900"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="mt-4 grid gap-4 md:grid-cols-2">
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <span>{t("room.settings.lateJoinPolicy")}</span>
+                          <select
+                            value={settingsForm.lateJoinPolicy}
+                            onChange={(event) =>
+                              updateSettings({ lateJoinPolicy: event.target.value as LateJoinPolicy })
+                            }
+                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                          >
+                            <option value="next_question">
+                              {t("room.settings.lateJoin.next_question")}
+                            </option>
+                            <option value="spectator">
+                              {t("room.settings.lateJoin.spectator")}
+                            </option>
+                            <option value="blocked">{t("room.settings.lateJoin.blocked")}</option>
+                          </select>
+                        </label>
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <span>{t("room.settings.roomPrivacy")}</span>
+                          <select
+                            value={settingsForm.roomPrivacy}
+                            onChange={(event) =>
+                              updateSettings({ roomPrivacy: event.target.value as RoomPrivacy })
+                            }
+                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                          >
+                            <option value="public">{t("room.settings.privacy.public")}</option>
+                            <option value="private">{t("room.settings.privacy.private")}</option>
+                            <option value="invite_only">
+                              {t("room.settings.privacy.invite_only")}
+                            </option>
+                          </select>
+                        </label>
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <span>{t("room.settings.teamMode")}</span>
+                          <select
+                            value={settingsForm.teamModeEnabled ? "on" : "off"}
+                            onChange={(event) =>
+                              updateSettings({ teamModeEnabled: event.target.value === "on" })
+                            }
+                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                          >
+                            <option value="off">{t("room.settings.disabled")}</option>
+                            <option value="on">{t("room.settings.enabled")}</option>
+                          </select>
+                        </label>
+                        <label className="grid min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+                          <span>{t("room.settings.teamCount")}</span>
+                          <select
+                            value={settingsForm.teamCount}
+                            onChange={(event) =>
+                              updateSettings({ teamCount: Number(event.target.value) })
+                            }
+                            disabled={!settingsForm.teamModeEnabled}
+                            className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-60"
+                          >
+                            <option value={2}>{t("room.settings.teams2")}</option>
+                            <option value={3}>{t("room.settings.teams3")}</option>
+                            <option value={4}>{t("room.settings.teams4")}</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      <div className="mt-4 grid gap-4 rounded-3xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+                        <label className="inline-flex items-center gap-3 text-sm font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={settingsForm.hostApprovalRequired}
+                            onChange={(event) =>
+                              updateSettings({ hostApprovalRequired: event.target.checked })
+                            }
+                          />
+                          {t("room.settings.hostApproval")}
+                        </label>
+                        {settingsForm.roomPrivacy === "invite_only" ? (
+                          <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                            {t("room.settings.inviteCode")}
+                            <input
+                              value={settingsForm.inviteCode}
+                              onChange={(event) =>
+                                updateSettings({ inviteCode: event.target.value.toUpperCase() })
+                              }
+                              className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm tracking-wider"
+                              maxLength={12}
+                            />
+                          </label>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-slate-500">
+                          {t("room.settings.serverEnforced")}
+                        </p>
+                        <div className="flex flex-wrap gap-3">
+                          <Button
+                            variant="secondary"
+                            onClick={handleResetSettings}
+                            disabled={!settingsDirty || settingsSaving}
+                          >
+                            {t("room.settings.reset")}
+                          </Button>
+                          <Button
+                            onClick={handleSaveSettings}
+                            disabled={!settingsDirty || settingsSaving}
+                          >
+                            {settingsSaving ? t("room.settings.saving") : t("room.settings.save")}
+                          </Button>
+                        </div>
+                      </div>
                     </Card>
                     {pendingJoinRequests.length > 0 ? (
                       <Card>
@@ -1362,6 +1523,7 @@ export default function RoomPage() {
                       return (
                         <button
                           key={option.id}
+                          data-click-sfx="off"
                           ref={(el) => {
                             answerOptionRefs.current[index] = el;
                           }}

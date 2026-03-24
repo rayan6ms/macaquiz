@@ -61,12 +61,22 @@ import {
   recordSocketEventError,
   recordTickLag,
 } from "../../lib/ops/metrics";
+import { recordAnalyticsDisconnect, recordAnalyticsReconnect } from "../../lib/ops/analytics";
 import {
   evaluateRateLimits,
   getTemporaryLock,
   incrementCounter,
   setTemporaryLock,
 } from "../../lib/security/distributedControls";
+import {
+  getDrainStateSnapshot,
+  isDrainEnabled,
+  markDrainForceDisconnectIssued,
+  shouldForceDrainDisconnect,
+  trackSocketConnected,
+  trackSocketDisconnected,
+} from "../../lib/ops/drain";
+import { createRoomSocketTracker } from "../../lib/socket/roomSocketTracker";
 
 export const config = {
   api: { bodyParser: false },
@@ -126,6 +136,7 @@ const ROOM_TICK_OVERLOAD_MIN_INTERVAL_MS = Math.max(
   Number.parseInt(process.env.ROOM_TICK_OVERLOAD_MIN_INTERVAL_MS ?? "350", 10)
 );
 const schedulerId = `scheduler-${randomUUID()}`;
+const roomSocketTracker = createRoomSocketTracker();
 
 type ManagedHttpServer = HTTPServer & {
   io?: IOServer<ClientToServerEvents, ServerToClientEvents>;
@@ -301,17 +312,35 @@ async function bindPlayerSocketsToRoom(
   for (const socket of sockets) {
     const socketPlayerId = socket.data.playerId as string | undefined;
     if (socketPlayerId !== playerId) continue;
-    const previousCode = socket.data.roomCode as string | undefined;
-    if (previousCode && previousCode !== roomCode) {
-      socket.leave(previousCode);
-    }
-    socket.join(roomCode);
-    socket.data.roomCode = roomCode;
+    updateSocketRoomMembership(socket, roomCode);
     socket.emit("room:joined", { code: roomCode });
     if (snapshot) {
       socket.emit("room:snapshot", snapshot);
     }
   }
+}
+
+function updateSocketRoomMembership(
+  socket: {
+    id: string;
+    data: Record<string, unknown>;
+    join: (room: string) => unknown;
+    leave: (room: string) => unknown;
+  },
+  roomCode?: string | null
+) {
+  const previousCode = socket.data.roomCode as string | undefined;
+  const nextCode = roomCode ?? undefined;
+
+  if (previousCode && previousCode !== nextCode) {
+    socket.leave(previousCode);
+  }
+  if (nextCode && previousCode !== nextCode) {
+    socket.join(nextCode);
+  }
+
+  roomSocketTracker.setSocketRoom(socket.id, nextCode ?? null);
+  socket.data.roomCode = nextCode;
 }
 
 async function emitRoomPlayers(
@@ -681,10 +710,9 @@ function handleLeave(
   const playerId = socket.data.playerId as string | undefined;
   if (!roomCode || !playerId) return;
 
-  void leaveRoom(roomCode, playerId).then((room) => {
-    socket.leave(roomCode);
-    socket.data.roomCode = undefined;
+  updateSocketRoomMembership(socket, null);
 
+  void leaveRoom(roomCode, playerId).then((room) => {
     if (room) {
       queueRoomBroadcast(io, room.code, { snapshot: true, players: true, phase: true });
     }
@@ -740,6 +768,19 @@ function ensureTicker(io: IOServer<ClientToServerEvents, ServerToClientEvents>) 
     }
     nextTickExpectedAt = now + ROOM_TICK_INTERVAL_MS;
 
+    if (shouldForceDrainDisconnect(now)) {
+      const drain = getDrainStateSnapshot(now);
+      if (drain.activeSockets > 0 && drain.forceDisconnectIssuedAt === null) {
+        markDrainForceDisconnectIssued(now);
+        opsLogger.warn("node_drain_force_disconnect", {
+          activeSockets: drain.activeSockets,
+          reason: drain.reason,
+          graceMs: drain.graceMs,
+        });
+      }
+      io.local.disconnectSockets(true);
+    }
+
     void tickRooms(now, schedulerId, ROOM_SCHEDULER_LEASE_MS).then(async (changed) => {
       if (changed.length > 0) {
         for (const code of changed) {
@@ -747,12 +788,12 @@ function ensureTicker(io: IOServer<ClientToServerEvents, ServerToClientEvents>) 
         }
       }
 
-      const sockets = await io.fetchSockets();
       const roomSocketCounts = new Map<string, number>();
-      for (const socket of sockets) {
-        const code = socket.data.roomCode as string | undefined;
-        if (!code) continue;
-        roomSocketCounts.set(code, (roomSocketCounts.get(code) ?? 0) + 1);
+      for (const code of roomSocketTracker.getTrackedRoomCodes()) {
+        const count = roomSocketTracker.getRoomSocketCount(code);
+        if (count > 0) {
+          roomSocketCounts.set(code, count);
+        }
       }
 
       for (const code of Array.from(tickBackpressureState.keys())) {
@@ -920,7 +961,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
     await setupRedisAdapter(io, server);
 
     io.on("connection", (socket) => {
+      trackSocketConnected(socket.id);
       socket.data.correlationId = randomUUID();
+
+      if (isDrainEnabled()) {
+        const drain = getDrainStateSnapshot();
+        opsLogger.warn("socket_connection_rejected_drain", {
+          socketId: socket.id,
+          activeSockets: drain.activeSockets,
+          remainingGraceMs: drain.remainingGraceMs,
+          reason: drain.reason,
+        });
+        emitError(socket, {
+          code: "SERVER_ERROR",
+          message: "Server is draining. Please reconnect shortly.",
+          details: "NODE_DRAINING",
+        });
+        setTimeout(() => {
+          socket.disconnect(true);
+          trackSocketDisconnected(socket.id);
+        }, 25);
+        return;
+      }
+
       opsLogger.info("socket_connected", {
         ...socketContext(socket),
         transport: socket.conn.transport.name,
@@ -947,13 +1010,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
 
         const reconnect = await reconnectSession(token, payload?.code);
         recordReconnect(Boolean(reconnect.room));
+        recordAnalyticsReconnect(Boolean(reconnect.room));
         opsLogger.info("socket_auth_hello", {
           ...socketContext(socket),
           restoredRoom: reconnect.room?.code ?? null,
         });
         if (reconnect.room) {
-          socket.join(reconnect.room.code);
-          socket.data.roomCode = reconnect.room.code;
+          updateSocketRoomMembership(socket, reconnect.room.code);
           void emitRoomSnapshotToSocket(socket, reconnect.room.code, session.playerId);
           queueRoomBroadcast(io, reconnect.room.code, { players: true, phase: true });
         }
@@ -1014,8 +1077,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
           return;
         }
 
-        socket.join(result.room.code);
-        socket.data.roomCode = result.room.code;
+        updateSocketRoomMembership(socket, result.room.code);
         socket.emit("room:created", { code: result.room.code });
         ack?.(result);
         void emitRoomSnapshotToSocket(socket, result.room.code, auth.playerId);
@@ -1135,8 +1197,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
           return;
         }
 
-        socket.join(result.room.code);
-        socket.data.roomCode = result.room.code;
+        updateSocketRoomMembership(socket, result.room.code);
         socket.emit("room:joined", { code: result.room.code });
         ack?.(result);
         void emitRoomSnapshotToSocket(socket, result.room.code, auth.playerId);
@@ -1178,8 +1239,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
 
         const room = await leaveRoom(code, playerId);
 
-        socket.leave(code);
-        socket.data.roomCode = undefined;
+        updateSocketRoomMembership(socket, null);
 
         if (room) {
           queueRoomBroadcast(io, code, { snapshot: true, players: true, phase: true });
@@ -1500,12 +1560,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
       });
 
       socket.on("disconnect", () => {
+        trackSocketDisconnected(socket.id);
         recordSocketEventAttempt("disconnect");
         debugLog("Client disconnected", socket.id);
         opsLogger.info("socket_disconnected", socketContext(socket));
         const roomCode = socket.data.roomCode as string | undefined;
         const playerId = socket.data.playerId as string | undefined;
+        const phase = roomCode ? roomTickMeta.get(roomCode)?.phase : undefined;
+        recordAnalyticsDisconnect(
+          phase === "lobby" ||
+            phase === "countdown" ||
+            phase === "question" ||
+            phase === "locked" ||
+            phase === "reveal" ||
+            phase === "leaderboard" ||
+            phase === "finished"
+            ? phase
+            : "unknown"
+        );
         if (roomCode && playerId) {
+          roomSocketTracker.clearSocket(socket.id);
           void setPlayerConnection(roomCode, playerId, false).then((room) => {
             if (room) {
               queueRoomBroadcast(io, room.code, { snapshot: true, players: true, phase: true });
@@ -1516,6 +1590,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
               error: err,
             });
           });
+        } else {
+          roomSocketTracker.clearSocket(socket.id);
         }
       });
     });

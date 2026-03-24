@@ -10,6 +10,7 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import Database from "better-sqlite3";
 
 const args = new Set(process.argv.slice(2));
 const isDryRun = args.has("--dry-run");
@@ -17,9 +18,16 @@ const isMove = args.has("--move") && !isDryRun;
 
 const repoRoot = process.cwd();
 const legacyDataRoot = path.join(repoRoot, "src", "app", "lib", "data", "games");
-const canonicalDataRoot = path.join(repoRoot, "data", "quizzes");
 const publicRoot = path.join(repoRoot, "public");
 const canonicalImageRoot = path.join(publicRoot, "images", "quizzes");
+const configuredDbPath = process.env.QUIZ_DB_PATH?.trim();
+const quizDbPath = path.resolve(
+  configuredDbPath
+    ? path.isAbsolute(configuredDbPath)
+      ? configuredDbPath
+      : path.join(repoRoot, configuredDbPath)
+    : path.join(repoRoot, "data", "quizzes.sqlite")
+);
 
 const optionLetters = ["A", "B", "C", "D", "E", "F", "G", "H"]; // allow extra
 const commonImageExts = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"];
@@ -39,6 +47,40 @@ const summary = {
 const warnings = [];
 const migratedIdOwners = new Map();
 const idCollisionCounters = new Map();
+let db = null;
+
+function deriveGroup(quizId) {
+  if (quizId.includes("-quiz-")) {
+    return quizId.split("-quiz-")[0] || null;
+  }
+  return null;
+}
+
+function getDatabase() {
+  if (db) return db;
+
+  db = new Database(quizDbPath);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA busy_timeout = 5000;
+    CREATE TABLE IF NOT EXISTS quizzes (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      payload TEXT NOT NULL,
+      question_count INTEGER NOT NULL,
+      has_images INTEGER NOT NULL,
+      group_id TEXT,
+      source_provider TEXT,
+      source_url TEXT,
+      origin TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+  return db;
+}
 
 function logWarning(entry) {
   warnings.push(entry);
@@ -434,10 +476,41 @@ async function migrateQuizFile(filePath) {
     questions: normalizedQuestions,
   };
 
-  await ensureDir(canonicalDataRoot);
-  const outputPath = path.join(canonicalDataRoot, `${quizId}.json`);
   if (!isDryRun) {
-    await fs.writeFile(outputPath, `${JSON.stringify(output, null, 2)}\n`, "utf8");
+    const database = getDatabase();
+    const timestamp = new Date().toISOString();
+    database.prepare(
+      `
+        INSERT INTO quizzes (
+          id, title, version, payload, question_count, has_images,
+          group_id, source_provider, source_url, origin, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          title = excluded.title,
+          version = excluded.version,
+          payload = excluded.payload,
+          question_count = excluded.question_count,
+          has_images = excluded.has_images,
+          group_id = excluded.group_id,
+          source_provider = excluded.source_provider,
+          source_url = excluded.source_url,
+          origin = excluded.origin,
+          updated_at = excluded.updated_at
+      `
+    ).run(
+      output.id,
+      output.title,
+      output.version,
+      JSON.stringify(output),
+      output.questions.length,
+      output.questions.some((question) => Boolean(question.image)) ? 1 : 0,
+      deriveGroup(output.id),
+      null,
+      null,
+      "legacy-json",
+      timestamp,
+      timestamp
+    );
   }
   summary.migrated += 1;
 }
@@ -471,6 +544,10 @@ async function run() {
         } image=${warning.image ?? "?"} reason=${warning.reason}`
       );
     }
+  }
+
+  if (db) {
+    db.close();
   }
 }
 

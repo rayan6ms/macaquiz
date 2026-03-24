@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n } from "../../lib/i18n/provider";
+import { localeFromProfileLanguage } from "../../lib/i18n/localeSync";
 import { getStoredToken, setStoredNickname } from "../../lib/socket/client";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -23,6 +25,7 @@ type SessionPayload = {
 };
 
 export default function AccountPage() {
+  const { setLocale } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -31,18 +34,22 @@ export default function AccountPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [session, setSession] = useState<SessionPayload["session"]>(null);
 
-  async function loadSession() {
+  const loadSession = useCallback(async () => {
     const response = await fetch("/api/player/session", { cache: "no-store" });
     const payload = (await response.json()) as SessionPayload;
     setSession(payload.session ?? null);
-  }
+    const language = payload.session?.profile.language;
+    if (language) {
+      setLocale(localeFromProfileLanguage(language), { persistProfile: false });
+    }
+  }, [setLocale]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       void loadSession();
     }, 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [loadSession]);
 
   const title = useMemo(() => (mode === "register" ? "Create account" : "Sign in"), [mode]);
 
@@ -78,6 +85,11 @@ export default function AccountPage() {
     }
 
     setSession(payload.session ?? null);
+    if (payload.session?.profile?.language) {
+      setLocale(localeFromProfileLanguage(payload.session.profile.language), {
+        persistProfile: false,
+      });
+    }
     setMessage(mode === "register" ? "Account created." : "Signed in.");
   }
 

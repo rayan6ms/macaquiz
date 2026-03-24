@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n } from "../../lib/i18n/provider";
+import { localeFromProfileLanguage } from "../../lib/i18n/localeSync";
 import { getStoredToken, setStoredNickname } from "../../lib/socket/client";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -50,6 +52,7 @@ const AVATARS = ["macaw-red", "macaw-blue", "macaw-gold", "macaw-green", "macaw-
 const LANGUAGES = ["en-US", "pt-BR", "es-ES"];
 
 export default function ProfilePage() {
+  const { setLocale } = useI18n();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export default function ProfilePage() {
     []
   );
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setMessage(null);
 
@@ -100,17 +103,20 @@ export default function ProfilePage() {
     setDisplayName(profilePayload.profile.profile.displayName);
     setAvatar(profilePayload.profile.profile.avatar);
     setLanguage(profilePayload.profile.profile.language);
+    setLocale(localeFromProfileLanguage(profilePayload.profile.profile.language), {
+      persistProfile: false,
+    });
     setMatches(historyPayload.matches ?? []);
 
     setLoading(false);
-  }
+  }, [setLocale]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       void load();
     }, 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [load]);
 
   async function saveProfile() {
     setSaving(true);
@@ -136,6 +142,9 @@ export default function ProfilePage() {
     setAvatar(payload.profile.profile.avatar);
     setLanguage(payload.profile.profile.language);
     setStoredNickname(payload.profile.profile.displayName);
+    setLocale(localeFromProfileLanguage(payload.profile.profile.language), {
+      persistProfile: false,
+    });
     setMessage("Profile updated.");
   }
 

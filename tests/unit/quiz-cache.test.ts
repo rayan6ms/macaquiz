@@ -1,44 +1,35 @@
 import { randomUUID } from "crypto";
-import fs from "fs/promises";
-import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const originalCacheCheckInterval = process.env.QUIZ_CACHE_CHECK_INTERVAL_MS;
 const originalRedisUrl = process.env.REDIS_URL;
 
 const quizId = `cache-test-${randomUUID()}`;
-const quizPath = path.join(process.cwd(), "data", "quizzes", `${quizId}.json`);
 
 async function writeQuiz(title: string, prompt: string) {
-  await fs.writeFile(
-    quizPath,
-    JSON.stringify(
+  const { writeQuizToStore } = await import("../../src/lib/quizzes/store");
+  await writeQuizToStore({
+    id: quizId,
+    title,
+    version: 2,
+    questions: [
       {
-        id: quizId,
-        title,
-        version: 2,
-        questions: [
-          {
-            id: "q1",
-            prompt,
-            options: [
-              { id: "A", text: "A" },
-              { id: "B", text: "B" },
-            ],
-            correctOptionId: "A",
-            image: null,
-          },
+        id: "q1",
+        prompt,
+        options: [
+          { id: "A", text: "A" },
+          { id: "B", text: "B" },
         ],
+        correctOptionId: "A",
+        image: null,
       },
-      null,
-      2
-    ),
-    "utf8"
-  );
+    ],
+  });
 }
 
 afterEach(async () => {
-  await fs.rm(quizPath, { force: true });
+  const { deleteQuizFromStore } = await import("../../src/lib/quizzes/store");
+  await deleteQuizFromStore(quizId);
 
   if (originalCacheCheckInterval === undefined) {
     delete process.env.QUIZ_CACHE_CHECK_INTERVAL_MS;
@@ -93,7 +84,8 @@ describe("quiz cache invalidation", () => {
     const beforeDelete = await quizzes.listQuizSummaries();
     expect(beforeDelete.some((summary) => summary.id === quizId)).toBe(true);
 
-    await fs.rm(quizPath, { force: true });
+    const { deleteQuizFromStore } = await import("../../src/lib/quizzes/store");
+    await deleteQuizFromStore(quizId);
 
     const afterDelete = await quizzes.listQuizSummaries();
     expect(afterDelete.some((summary) => summary.id === quizId)).toBe(false);

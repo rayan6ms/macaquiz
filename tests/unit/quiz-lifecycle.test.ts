@@ -1,14 +1,8 @@
 import { randomUUID } from "crypto";
-import fs from "fs/promises";
-import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QuizV2 } from "../../src/lib/quizzes/types";
 
-const quizzesRoot = path.join(process.cwd(), "data", "quizzes");
-const governanceRoot = path.join(process.cwd(), "data", "quiz-governance");
-
-const createdFiles: string[] = [];
-const createdDirs: string[] = [];
+const createdQuizIds: string[] = [];
 
 const ORIGINAL_ADMIN_VIEWER_TOKEN = process.env.ADMIN_VIEWER_TOKEN;
 const ORIGINAL_ADMIN_EDITOR_TOKEN = process.env.ADMIN_EDITOR_TOKEN;
@@ -16,10 +10,6 @@ const ORIGINAL_ADMIN_ADMIN_TOKEN = process.env.ADMIN_ADMIN_TOKEN;
 const ORIGINAL_QUIZ_BUILDER_ADMIN_TOKEN = process.env.QUIZ_BUILDER_ADMIN_TOKEN;
 const ORIGINAL_DEBUG_ADMIN_TOKEN = process.env.DEBUG_ADMIN_TOKEN;
 const ORIGINAL_QUIZ_CACHE_CHECK_INTERVAL_MS = process.env.QUIZ_CACHE_CHECK_INTERVAL_MS;
-
-function quizPath(quizId: string) {
-  return path.join(quizzesRoot, `${quizId}.json`);
-}
 
 function buildQuiz(quizId: string, title: string): QuizV2 {
   return {
@@ -45,20 +35,18 @@ function buildQuiz(quizId: string, title: string): QuizV2 {
   };
 }
 
-async function writeQuizFile(quiz: QuizV2) {
-  const filePath = quizPath(quiz.id);
-  await fs.mkdir(quizzesRoot, { recursive: true });
-  await fs.writeFile(filePath, `${JSON.stringify(quiz, null, 2)}\n`, "utf8");
-  createdFiles.push(filePath);
+async function writeQuizRecord(quiz: QuizV2) {
+  const { writeQuizToStore } = await import("../../src/lib/quizzes/store");
+  await writeQuizToStore(quiz);
+  if (!createdQuizIds.includes(quiz.id)) {
+    createdQuizIds.push(quiz.id);
+  }
 }
 
 afterEach(async () => {
-  for (const filePath of createdFiles.splice(0)) {
-    await fs.rm(filePath, { force: true });
-  }
-
-  for (const dirPath of createdDirs.splice(0)) {
-    await fs.rm(dirPath, { recursive: true, force: true });
+  const { purgeQuizDomainFromStore } = await import("../../src/lib/quizzes/store");
+  for (const quizId of createdQuizIds.splice(0)) {
+    await purgeQuizDomainFromStore(quizId);
   }
 
   if (ORIGINAL_ADMIN_VIEWER_TOKEN === undefined) {
@@ -162,9 +150,7 @@ describe("quiz lifecycle governance", () => {
     expect(createPayload.quizId).toBe(canonicalQuizId);
     expect(createPayload.lifecycle?.state).toBe("draft");
 
-    createdFiles.push(path.join(governanceRoot, "records", `${canonicalQuizId}.json`));
-    createdDirs.push(path.join(governanceRoot, "versions", canonicalQuizId));
-    createdFiles.push(quizPath(canonicalQuizId));
+    createdQuizIds.push(canonicalQuizId);
 
     const runtimeBeforePublish = await quizListRoute.GET();
     const runtimeBeforePayload = (await runtimeBeforePublish.json()) as Array<{ id: string }>;
@@ -269,7 +255,7 @@ describe("quiz lifecycle governance", () => {
     const quizV1 = buildQuiz(quizId, "Rollback Version 1");
     const quizV2 = buildQuiz(quizId, "Rollback Version 2");
 
-    await writeQuizFile(quizV1);
+    await writeQuizRecord(quizV1);
 
     const first = await governance.captureQuizVersion({
       quiz: quizV1,
@@ -282,7 +268,7 @@ describe("quiz lifecycle governance", () => {
       note: "baseline",
     });
 
-    await writeQuizFile(quizV2);
+    await writeQuizRecord(quizV2);
     const second = await governance.captureQuizVersion({
       quiz: quizV2,
       identity: {
@@ -293,9 +279,6 @@ describe("quiz lifecycle governance", () => {
       nextState: "published",
       note: "updated",
     });
-
-    createdFiles.push(path.join(governanceRoot, "records", `${quizId}.json`));
-    createdDirs.push(path.join(governanceRoot, "versions", quizId));
 
     const rolledBack = await governance.rollbackQuizVersion({
       quizId,
@@ -311,12 +294,19 @@ describe("quiz lifecycle governance", () => {
     expect(rolledBack.currentVersionId).toBe(first.version.versionId);
     expect(rolledBack.state).toBe("published");
 
-    const runtimeRaw = await fs.readFile(quizPath(quizId), "utf8");
-    const runtimeQuiz = JSON.parse(runtimeRaw) as QuizV2;
+    const { readQuizFromStore } = await import("../../src/lib/quizzes/store");
+    const runtimeQuiz = (await readQuizFromStore(quizId)) as QuizV2;
     expect(runtimeQuiz.title).toBe("Rollback Version 1");
 
     const record = await governance.getQuizGovernanceRecord(quizId);
     expect(record?.versions.length).toBeGreaterThanOrEqual(2);
     expect(second.record.currentVersionId).toBe(second.version.versionId);
+    const updateAudit = record?.audit.find((entry) => entry.action === "quiz_update");
+    expect(updateAudit?.changes?.titleChanged).toBe(true);
+    expect(updateAudit?.changes?.changedQuestionIds).toEqual([]);
+    const rollbackAudit = record?.audit.find((entry) => entry.action === "rollback");
+    expect(rollbackAudit?.changes?.titleChanged).toBe(true);
+    expect(rollbackAudit?.changes?.questionCountBefore).toBe(1);
+    expect(rollbackAudit?.changes?.questionCountAfter).toBe(1);
   });
 });

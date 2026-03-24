@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const originalNodeEnv = process.env.NODE_ENV;
 const originalRedisUrl = process.env.REDIS_URL;
+const mutableEnv = process.env as Record<string, string | undefined>;
 
 afterEach(() => {
   if (originalNodeEnv === undefined) {
-    delete process.env.NODE_ENV;
+    delete mutableEnv.NODE_ENV;
   } else {
-    process.env.NODE_ENV = originalNodeEnv;
+    mutableEnv.NODE_ENV = originalNodeEnv;
   }
 
   if (originalRedisUrl === undefined) {
@@ -21,7 +22,7 @@ afterEach(() => {
 
 describe("room store policy", () => {
   it("uses memory store in development when REDIS_URL is absent", async () => {
-    process.env.NODE_ENV = "development";
+    mutableEnv.NODE_ENV = "development";
     delete process.env.REDIS_URL;
     vi.resetModules();
 
@@ -31,7 +32,7 @@ describe("room store policy", () => {
   });
 
   it("throws in non-development environments without REDIS_URL", async () => {
-    process.env.NODE_ENV = "production";
+    mutableEnv.NODE_ENV = "production";
     delete process.env.REDIS_URL;
     vi.resetModules();
 

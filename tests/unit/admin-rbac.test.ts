@@ -73,6 +73,7 @@ describe("admin RBAC", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Origin: "http://localhost",
         },
         body: JSON.stringify({ token: "viewer-token" }),
       }) as unknown as NextRequest
@@ -96,6 +97,7 @@ describe("admin RBAC", () => {
         method: "POST",
         headers: {
           cookie: viewerSessionCookie,
+          Origin: "http://localhost",
         },
         body: new FormData(),
       })
@@ -107,6 +109,7 @@ describe("admin RBAC", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Origin: "http://localhost",
         },
         body: JSON.stringify({ token: "editor-token" }),
       }) as unknown as NextRequest
@@ -121,10 +124,83 @@ describe("admin RBAC", () => {
         method: "POST",
         headers: {
           cookie: editorSessionCookie,
+          Origin: "http://localhost",
         },
         body: new FormData(),
       })
     );
     expect(editorMutation.status).toBe(400);
+  });
+
+  it("rejects cross-origin admin session login attempts", async () => {
+    process.env.ADMIN_EDITOR_TOKEN = "editor-token";
+    process.env.ADMIN_SESSION_SECRET = "session-secret";
+    vi.resetModules();
+
+    const sessionRoute = await import("../../src/app/api/admin/session/route");
+
+    const response = await sessionRoute.POST(
+      new Request("http://localhost/api/admin/session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://evil.example",
+        },
+        body: JSON.stringify({ token: "editor-token" }),
+      }) as unknown as NextRequest
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "INVALID_ORIGIN",
+    });
+  });
+
+  it("rejects cross-origin session-cookie quiz mutations while allowing machine-token calls", async () => {
+    process.env.ADMIN_EDITOR_TOKEN = "editor-token";
+    process.env.ADMIN_SESSION_SECRET = "session-secret";
+    vi.resetModules();
+
+    const sessionRoute = await import("../../src/app/api/admin/session/route");
+    const builderRoute = await import("../../src/app/api/quiz-builder/route");
+
+    const login = await sessionRoute.POST(
+      new Request("http://localhost/api/admin/session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost",
+        },
+        body: JSON.stringify({ token: "editor-token" }),
+      }) as unknown as NextRequest
+    );
+    expect(login.status).toBe(200);
+    const sessionCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    const sessionMutation = await builderRoute.POST(
+      new Request("http://localhost/api/quiz-builder", {
+        method: "POST",
+        headers: {
+          cookie: sessionCookie,
+          Origin: "https://evil.example",
+        },
+        body: new FormData(),
+      })
+    );
+    expect(sessionMutation.status).toBe(403);
+    await expect(sessionMutation.json()).resolves.toMatchObject({
+      code: "INVALID_ORIGIN",
+    });
+
+    const machineTokenMutation = await builderRoute.POST(
+      new Request("http://localhost/api/quiz-builder", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer editor-token",
+        },
+        body: new FormData(),
+      })
+    );
+    expect(machineTokenMutation.status).toBe(400);
   });
 });

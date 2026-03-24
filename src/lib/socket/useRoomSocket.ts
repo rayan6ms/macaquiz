@@ -40,6 +40,7 @@ export type RoomSocketState = {
   room: RoomState | null;
   playerId: string | null;
   timeRemainingMs: number;
+  snapshotVersion: number;
   yourAnswer: string | null;
   answerResult: AnswerResult | null;
   leaderboard: LeaderboardSnapshot | null;
@@ -53,6 +54,7 @@ export function useRoomSocket(code: string) {
     room: null,
     playerId: null,
     timeRemainingMs: 0,
+    snapshotVersion: 0,
     yourAnswer: null,
     answerResult: null,
     leaderboard: null,
@@ -77,20 +79,24 @@ export function useRoomSocket(code: string) {
     async function bootstrap() {
       try {
         const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/exists`);
-        const data = (await res.json()) as { exists: boolean };
+        if (res.ok) {
+          const data = (await res.json()) as { exists: boolean };
 
-        if (!active) return;
+          if (!active) return;
 
-        if (!data.exists) {
-          setState((prev) => ({
-            ...prev,
-            room: null,
-            roomError: "This room no longer exists.",
-            roomErrorCode: "ROOM_NOT_FOUND",
-          }));
-          return;
+          if (!data.exists) {
+            setState((prev) => ({
+              ...prev,
+              room: null,
+              roomError: "This room no longer exists.",
+              roomErrorCode: "ROOM_NOT_FOUND",
+            }));
+            return;
+          }
         }
       } catch {
+        // Allow the websocket bootstrap path to continue when the probe route
+        // is temporarily unavailable in development.
       }
 
       await connectSocket({ code, nickname: getStoredNickname() || undefined });
@@ -131,6 +137,7 @@ export function useRoomSocket(code: string) {
           ...prev,
           room: payload.room,
           timeRemainingMs: payload.timeRemainingMs ?? 0,
+          snapshotVersion: prev.snapshotVersion + 1,
           roomError: null,
           roomErrorCode: undefined,
           yourAnswer:
@@ -296,7 +303,12 @@ export function useRoomSocket(code: string) {
     }) => {
       const s = getSocket();
       return new Promise<RoomAck>((resolve) => {
-        s.emit("game:updateSettings", { code, ...settings }, resolve);
+        s.emit("game:updateSettings", { code, ...settings }, (res) => {
+          if (res.ok) {
+            setState((prev) => ({ ...prev, room: res.room }));
+          }
+          resolve(res);
+        });
       });
     },
     [code]

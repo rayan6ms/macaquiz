@@ -1,7 +1,9 @@
 import "./globals.css";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Fraunces, Space_Grotesk } from "next/font/google";
 import AppProviders from "../components/AppProviders";
+import { getDocumentLang, LOCALE_COOKIE_NAME, normalizeLocale } from "../lib/i18n/localePersistence";
 
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
@@ -18,13 +20,16 @@ export const metadata: Metadata = {
   description: "Realtime multiplayer quiz game",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const initialLocale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+
   return (
-    <html lang="en-US">
+    <html lang={getDocumentLang(initialLocale)}>
       <body className={`${spaceGrotesk.variable} ${fraunces.variable} antialiased`}>
         <a
           href="#main-content"
@@ -32,7 +37,7 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders initialLocale={initialLocale}>{children}</AppProviders>
       </body>
     </html>
   );

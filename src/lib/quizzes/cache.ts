@@ -1,10 +1,11 @@
-import fs from "fs/promises";
-import path from "path";
 import { createClient } from "redis";
 import type { QuizPreview, QuizSummary, QuizV2 } from "./types";
-import { validateQuiz } from "./validate";
+import {
+  listQuizManifestEntries,
+  readQuizFromStore,
+  type QuizStoreManifestEntry,
+} from "./store";
 
-const QUIZ_ROOT = path.join(process.cwd(), "data", "quizzes");
 const QUIZ_CACHE_CHECK_INTERVAL_MS = Number.parseInt(
   process.env.QUIZ_CACHE_CHECK_INTERVAL_MS ?? "3000",
   10
@@ -15,14 +16,9 @@ const QUIZ_CACHE_REDIS_CHECK_INTERVAL_MS = Number.parseInt(
 );
 const QUIZ_CACHE_REDIS_KEY = process.env.QUIZ_CACHE_REDIS_KEY ?? "macaquiz:quizzes:version";
 
-type QuizFileMeta = {
-  fileName: string;
-  mtimeMs: number;
-  size: number;
-};
-
-type CachedQuiz = QuizFileMeta & {
+type CachedQuiz = {
   id: string;
+  updatedAt: string;
   quiz: QuizV2;
   summary: QuizSummary;
   preview: QuizPreview;
@@ -30,7 +26,6 @@ type CachedQuiz = QuizFileMeta & {
 
 type QuizCacheState = {
   byId: Map<string, CachedQuiz>;
-  byFileName: Map<string, CachedQuiz>;
   summaries: QuizSummary[];
   manifestSignature: string | null;
   lastCheckedAt: number;
@@ -41,7 +36,6 @@ type QuizCacheState = {
 
 const state: QuizCacheState = {
   byId: new Map(),
-  byFileName: new Map(),
   summaries: [],
   manifestSignature: null,
   lastCheckedAt: 0,
@@ -117,45 +111,17 @@ function buildPreview(quiz: QuizV2): QuizPreview {
   };
 }
 
-function manifestSignature(files: QuizFileMeta[]) {
-  return files.map((file) => `${file.fileName}:${file.mtimeMs}:${file.size}`).join("|");
+function manifestSignature(entries: QuizStoreManifestEntry[]) {
+  return entries.map((entry) => `${entry.id}:${entry.updatedAt}`).join("|");
 }
 
-function normalizeQuizList(
-  byId: Map<string, CachedQuiz>
-): { summaries: QuizSummary[]; byFileName: Map<string, CachedQuiz> } {
-  const byFileName = new Map<string, CachedQuiz>();
+function normalizeQuizList(byId: Map<string, CachedQuiz>) {
   const entries = Array.from(byId.values()).sort((a, b) =>
     a.summary.title.localeCompare(b.summary.title)
   );
-  for (const entry of entries) {
-    byFileName.set(entry.fileName, entry);
-  }
   return {
     summaries: entries.map((entry) => ({ ...entry.summary })),
-    byFileName,
   };
-}
-
-async function readManifest() {
-  let entries: string[] = [];
-  try {
-    entries = await fs.readdir(QUIZ_ROOT);
-  } catch {
-    return [] as QuizFileMeta[];
-  }
-
-  const files = entries.filter((entry) => entry.endsWith(".json")).sort();
-  return Promise.all(
-    files.map(async (fileName) => {
-      try {
-        const stat = await fs.stat(path.join(QUIZ_ROOT, fileName));
-        return { fileName, mtimeMs: stat.mtimeMs, size: stat.size };
-      } catch {
-        return null;
-      }
-    })
-  ).then((results) => results.filter((result): result is QuizFileMeta => Boolean(result)));
 }
 
 async function readRedisVersion() {
@@ -190,30 +156,13 @@ async function syncRedisInvalidation(now: number) {
   }
 }
 
-async function parseQuizFile(fileMeta: QuizFileMeta): Promise<CachedQuiz | null> {
-  const filePath = path.join(QUIZ_ROOT, fileMeta.fileName);
-  let raw: string;
-  try {
-    raw = await fs.readFile(filePath, "utf8");
-  } catch {
-    return null;
-  }
-
-  let parsed: QuizV2;
-  try {
-    parsed = JSON.parse(raw) as QuizV2;
-  } catch {
-    return null;
-  }
-
-  const validation = validateQuiz(parsed);
-  if (!validation.ok) {
-    return null;
-  }
+async function parseQuizEntry(entry: QuizStoreManifestEntry): Promise<CachedQuiz | null> {
+  const parsed = await readQuizFromStore(entry.id);
+  if (!parsed) return null;
 
   return {
-    ...fileMeta,
-    id: parsed.id,
+    id: entry.id,
+    updatedAt: entry.updatedAt,
     quiz: parsed,
     summary: buildSummary(parsed),
     preview: buildPreview(parsed),
@@ -232,8 +181,8 @@ async function refreshCache(force = false) {
     return;
   }
 
-  const files = await readManifest();
-  const nextManifestSignature = manifestSignature(files);
+  const entries = await listQuizManifestEntries();
+  const nextManifestSignature = manifestSignature(entries);
   state.lastCheckedAt = now;
 
   if (!state.dirty && nextManifestSignature === state.manifestSignature) {
@@ -241,22 +190,16 @@ async function refreshCache(force = false) {
   }
 
   const nextById = new Map<string, CachedQuiz>();
-  const prevByFileName = state.byFileName;
+  const previousById = state.byId;
 
-  for (const fileMeta of files) {
-    const previous = prevByFileName.get(fileMeta.fileName);
-    const isSameAsPrevious =
-      previous &&
-      previous.fileName === fileMeta.fileName &&
-      previous.mtimeMs === fileMeta.mtimeMs &&
-      previous.size === fileMeta.size;
-
-    if (isSameAsPrevious && previous) {
+  for (const entry of entries) {
+    const previous = previousById.get(entry.id);
+    if (previous && previous.updatedAt === entry.updatedAt) {
       nextById.set(previous.id, previous);
       continue;
     }
 
-    const parsed = await parseQuizFile(fileMeta);
+    const parsed = await parseQuizEntry(entry);
     if (parsed) {
       nextById.set(parsed.id, parsed);
     }
@@ -264,7 +207,6 @@ async function refreshCache(force = false) {
 
   const normalized = normalizeQuizList(nextById);
   state.byId = nextById;
-  state.byFileName = normalized.byFileName;
   state.summaries = normalized.summaries;
   state.manifestSignature = nextManifestSignature;
   state.dirty = false;

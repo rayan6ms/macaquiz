@@ -9,11 +9,15 @@ Realtime multiplayer quiz game built with Next.js and Socket.IO.
 npm install
 ```
 2. Configure environment variables (see below).
-3. Start the app on the smoke-test port:
+3. If you are migrating an existing repo that still has `data/quizzes/*.json` or `data/quiz-governance/*.json`, import them once into SQLite:
+```bash
+npm run migrate:quiz-storage
+```
+4. Start the app on the smoke-test port:
 ```bash
 npm run dev -- --port 31001
 ```
-4. Open `http://127.0.0.1:31001`.
+5. Open `http://127.0.0.1:31001`.
 
 ## Environment Variables
 
@@ -28,6 +32,9 @@ npm run dev -- --port 31001
   - machine-token fallback for `/api/debug/status` (`ops:read`)
 - `QUIZ_BUILDER_ADMIN_TOKEN`:
   - machine-token fallback for `/api/quiz-builder` (`quiz:read` + `quiz:mutate`)
+- `QUIZ_DB_PATH`:
+  - optional SQLite file for canonical quiz storage (default `data/quizzes.sqlite`)
+  - runtime access uses `better-sqlite3`
 - `DEBUG_ADMIN_TOKEN`:
   - broad fallback machine token for dev/debug only
 - `REDIS_URL`:
@@ -48,6 +55,13 @@ npm run dev -- --port 31001
   - structured log threshold (`debug`, `info`, `warn`, `error`)
 - `OPS_METRICS_WINDOW_MS`:
   - rolling window used by status metrics aggregation
+- `ANALYTICS_ENABLED`, `ANALYTICS_STRICT_PRIVACY`, `ANALYTICS_WINDOW_MS`, `ANALYTICS_HASH_SALT`:
+  - product analytics controls (funnel/session/content aggregates)
+  - strict privacy mode hashes actor identifiers before aggregation
+- `SLO_MIN_SAMPLE_SIZE`, `SLO_ROOM_JOIN_ERROR_RATE_MAX`, `SLO_ANSWER_ERROR_RATE_MAX`, `SLO_RECONNECT_RESTORE_RATE_MIN`, `SLO_TRANSITION_LAG_P95_MS_MAX`, `SLO_TICK_LAG_P95_MS_MAX`, `SLO_COMPLETION_RATE_MIN`:
+  - service-level objective thresholds published in `/api/debug/status`
+- `DRAIN_DEFAULT_GRACE_MS`:
+  - default graceful drain window for websocket node rollout
 - `ROOM_TTL_SECONDS`, `TOKEN_TTL_SECONDS`, `LOCK_RETRY_COUNT`:
   - optional room/store tuning knobs
 - `ROOM_TICK_INTERVAL_MS`, `ROOM_SCHEDULER_LEASE_MS`:
@@ -73,8 +87,9 @@ npm run dev -- --port 31001
 - Identity UI routes: `src/app/account/page.tsx`, `src/app/profile/page.tsx`
 - Client socket layer: `src/lib/socket/*`
 - Canonical quiz content:
-  - JSON: `data/quizzes/*`
+  - SQLite: `data/quizzes.sqlite`
   - images: `public/images/quizzes/*`
+  - governance + version history: SQLite tables inside the same database
 
 ### Compatibility and legacy boundaries
 
@@ -84,7 +99,7 @@ npm run dev -- --port 31001
   - `src/app/room/[code]/play/page.tsx`
 - Legacy app-game runtime modules (old components/state model) were removed in Phase 0 to avoid accidental imports.
 - `/api/quiz-builder` and `/add` now read/write canonical content only:
-  - `data/quizzes/*`
+  - `data/quizzes.sqlite`
   - `public/images/quizzes/*`
 - Legacy source trees are migration-only inputs:
   - `src/app/lib/data/games/*`
@@ -95,8 +110,13 @@ npm run dev -- --port 31001
 ## Canonical Content Rules
 
 - Runtime and builder source of truth:
-  - quiz JSON must live in `data/quizzes/<quizId>.json`
+  - quiz records live in `data/quizzes.sqlite`
   - quiz images must live in `public/images/quizzes/<quizId>/*`
+- Existing canonical JSON migration:
+  - import current canonical quiz + governance JSON into SQLite:
+    - `npm run migrate:quiz-storage`
+  - optionally remove the old JSON files after a successful import:
+    - `npm run migrate:quiz-storage -- --delete-json`
 - Canonical quiz schema:
   - `QuizV2` with `{ id, title, version: 2, questions[] }`
   - `questions[]` uses `{ id, prompt, options[], correctOptionId, image? }`
@@ -104,6 +124,7 @@ npm run dev -- --port 31001
   - dry-run: `npm run migrate:quizzes -- --dry-run`
   - apply: `npm run migrate:quizzes`
   - optional move semantics: `npm run migrate:quizzes -- --move`
+  - target is SQLite (`data/quizzes.sqlite`), not `data/quizzes/*.json`
 
 ## Quiz Lifecycle and Governance (phases-1 Phase 4)
 
@@ -115,8 +136,9 @@ npm run dev -- --port 31001
 - Runtime visibility:
   - `/api/quizzes`, `/api/quizzes/[id]`, and gameplay quiz selection serve `published` quizzes only.
 - Governance persistence:
-  - records: `data/quiz-governance/records/<quizId>.json`
-  - immutable versions: `data/quiz-governance/versions/<quizId>/<versionId>.json`
+  - SQLite tables inside `data/quizzes.sqlite`
+  - one table for lifecycle records
+  - one table for immutable version snapshots
 - Admin lifecycle actions:
   - endpoint: `PATCH /api/quiz-builder`
   - actions:
@@ -177,7 +199,7 @@ npm run dev -- --port 31001
 
 - Quiz metadata/content caching:
   - `/api/quizzes` and `/api/quizzes/[id]` use shared in-process quiz cache
-  - cache refresh checks file metadata (mtime/size) and reparses only changed quiz files
+  - cache refresh checks SQLite row revisions and reparses only changed quizzes
   - optional Redis revision coordination is enabled automatically when `REDIS_URL` is set
 - Realtime scheduler hardening:
   - ticker default interval is `250ms` and uses per-room distributed scheduler leases to reduce multi-node duplicate ticking
@@ -230,6 +252,28 @@ npm run dev -- --port 31001
 - CI quality gates:
   - `.github/workflows/ci.yml` enforces lint, tests, build, smoke checks, and perf budget gate
 
+## Reliability and Analytics (Phase 7)
+
+- Extended status diagnostics:
+  - `/api/debug/status` now includes:
+    - `analytics` (privacy-aware funnel/session/content aggregates)
+    - `slo` (objective-level health and thresholds)
+    - `drain` (graceful websocket drain state and active socket count)
+- Node drain controls:
+  - `GET /api/debug/drain` (read)
+  - `PATCH /api/debug/drain` (admin role required) for deploy-time graceful websocket draining
+- Release safety scripts:
+  - `npm run slo:check` (SLO gate)
+  - `npm run canary:check` (canary promote/rollback gate)
+- Resilience scripts:
+  - `npm run chaos:run` (disconnect storm, jitter, Redis degradation simulation hooks)
+  - `npm run soak:rooms` (long-running room stress loop with optional SLO fail-fast)
+- Phase 7 docs:
+  - `docs/operations/slo-analytics.md`
+  - `docs/operations/runbook.md`
+  - `docs/operations/release-checklist.md`
+  - `docs/operations/incident-template.md`
+
 ## Smoke Checks
 
 Run with the app listening on `http://127.0.0.1:31001`:
@@ -254,6 +298,10 @@ Run with the app listening on `http://127.0.0.1:31001`:
 npm run load:rooms
 npm run perf:check
 npm run bench:quiz-api
+npm run slo:check
+npm run canary:check
+npm run chaos:run
+npm run soak:rooms
 ```
 
 Optional tuning:
@@ -265,6 +313,10 @@ SOCKET_URL=http://127.0.0.1:31001 LOAD_PROFILE=reconnect-burst LOAD_RECONNECT_RO
 SOCKET_URL=http://127.0.0.1:31001 LOAD_PROFILE=all LOAD_REPORT_PATH=artifacts/perf/load-report.json npm run load:rooms
 PERF_REPORT_PATH=artifacts/perf/load-report.json npm run perf:gate
 SOCKET_URL=http://127.0.0.1:31001 QUIZ_BENCH_ITERS=50 npm run bench:quiz-api
+OPS_ADMIN_TOKEN=<token> SLO_BASE_URL=http://127.0.0.1:31001 SLO_REQUIRE_REDIS_CONNECTED=0 npm run slo:check
+OPS_ADMIN_TOKEN=<token> CANARY_BASE_URL=http://127.0.0.1:31001 CANARY_DURATION_MS=15000 CANARY_REQUIRE_REDIS_CONNECTED=0 npm run canary:check
+OPS_ADMIN_TOKEN=<token> CHAOS_BASE_URL=http://127.0.0.1:31001 npm run chaos:run
+OPS_ADMIN_TOKEN=<token> SOAK_BASE_URL=http://127.0.0.1:31001 SOAK_DURATION_MS=180000 npm run soak:rooms
 ```
 
 ## Verification Commands
@@ -278,4 +330,7 @@ node scripts/smoke-socket.mjs
 node scripts/smoke-multiplayer.mjs
 npm run load:rooms
 npm run perf:check
+npm run slo:check
+npm run canary:check
+npm run chaos:run
 ```

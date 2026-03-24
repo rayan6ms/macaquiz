@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiImage } from "react-icons/fi";
+import { useI18n } from "../../lib/i18n/provider";
 import QuestionImage from "../components/QuestionImage";
 import { isSlug, slugify } from "../lib/slug";
 
@@ -53,6 +54,29 @@ type QuizLifecycleFlag = {
   resolutionNote?: string;
 };
 
+type QuizAuditEntry = {
+  id: string;
+  createdAt: string;
+  action: string;
+  actor: string;
+  role: "viewer" | "editor" | "admin";
+  fromState?: QuizLifecycleState;
+  toState?: QuizLifecycleState;
+  versionId?: string;
+  note?: string;
+  changes?: {
+    titleChanged: boolean;
+    questionCountBefore: number;
+    questionCountAfter: number;
+    addedQuestionIds: string[];
+    removedQuestionIds: string[];
+    changedQuestionIds: string[];
+    optionTextChangeCount: number;
+    correctAnswerChangeCount: number;
+    imageChangeCount: number;
+  };
+};
+
 type QuizLifecycleRecord = {
   quizId: string;
   state: QuizLifecycleState;
@@ -61,6 +85,7 @@ type QuizLifecycleRecord = {
   versions: QuizLifecycleVersion[];
   comments: QuizLifecycleComment[];
   flags: QuizLifecycleFlag[];
+  audit: QuizAuditEntry[];
 };
 
 type ParsedQuestion = {
@@ -82,15 +107,8 @@ type AdminSession = {
   capabilities: string[];
 };
 
-const steps = ["Tema", "Quiz", "Imagens"];
 const TOPICS_PER_PAGE = 8;
 const QUIZZES_PER_PAGE = 8;
-const LIFECYCLE_LABELS: Record<QuizLifecycleState, string> = {
-  draft: "Rascunho",
-  in_review: "Em revisão",
-  published: "Publicado",
-  archived: "Arquivado",
-};
 
 function isJpeg(file: File) {
   if (file.type === "image/jpeg") return true;
@@ -98,7 +116,12 @@ function isJpeg(file: File) {
   return lowered.endsWith(".jpg") || lowered.endsWith(".jpeg");
 }
 
+function toLocaleTag(locale: "en" | "pt") {
+  return locale === "pt" ? "pt-BR" : "en-US";
+}
+
 export default function AddPage() {
+  const { locale, t } = useI18n();
   const [topics, setTopics] = useState<TopicSummary[]>([]);
   const [topicsError, setTopicsError] = useState<string | null>(null);
   const [isLoadingTopics, setIsLoadingTopics] = useState(true);
@@ -164,26 +187,70 @@ export default function AddPage() {
     () => Boolean(adminSession?.capabilities.includes("quiz:mutate")),
     [adminSession]
   );
+  const stepLabels = useMemo(
+    () => [t("add.step.topic"), t("add.step.quiz"), t("add.step.images")],
+    [t]
+  );
+  const lifecycleLabels = useMemo<Record<QuizLifecycleState, string>>(
+    () => ({
+      draft: t("add.state.draft"),
+      in_review: t("add.state.inReview"),
+      published: t("add.state.published"),
+      archived: t("add.state.archived"),
+    }),
+    [t]
+  );
+  const roleLabels = useMemo<Record<AdminSession["role"], string>>(
+    () => ({
+      viewer: t("add.role.viewer"),
+      editor: t("add.role.editor"),
+      admin: t("add.role.admin"),
+    }),
+    [t]
+  );
+  const flagStatusLabels = useMemo<Record<QuizLifecycleFlag["status"], string>>(
+    () => ({
+      open: t("add.governance.flagOpen"),
+      resolved: t("add.governance.flagResolved"),
+    }),
+    [t]
+  );
+  const auditActionLabels = useMemo<Record<QuizAuditEntry["action"], string>>(
+    () => ({
+      legacy_bootstrap: t("add.auditAction.legacyBootstrap"),
+      quiz_create: t("add.auditAction.quizCreate"),
+      quiz_update: t("add.auditAction.quizUpdate"),
+      state_transition: t("add.auditAction.stateTransition"),
+      publish: t("add.auditAction.publish"),
+      archive: t("add.auditAction.archive"),
+      rollback: t("add.auditAction.rollback"),
+      review_comment: t("add.auditAction.reviewComment"),
+      flag_create: t("add.auditAction.flagCreate"),
+      flag_resolve: t("add.auditAction.flagResolve"),
+    }),
+    [t]
+  );
+  const localeTag = useMemo(() => toLocaleTag(locale), [locale]);
 
-  async function loadTopics() {
+  const loadTopics = useCallback(async () => {
     setIsLoadingTopics(true);
     setTopicsError(null);
     try {
       const res = await fetch("/api/quiz-builder", { cache: "no-store" });
       if (res.status === 401 || res.status === 403) {
         setTopics([]);
-        setTopicsError("Faça login para acessar o painel.");
+        setTopicsError(t("add.error.loginRequired"));
         return;
       }
-      if (!res.ok) throw new Error("Falha ao carregar temas.");
+      if (!res.ok) throw new Error(t("add.error.loadTopics"));
       const data = (await res.json()) as { topics: TopicSummary[] };
       setTopics(data.topics ?? []);
     } catch {
-      setTopicsError("Não foi possível carregar os temas.");
+      setTopicsError(t("add.error.loadTopics"));
     } finally {
       setIsLoadingTopics(false);
     }
-  }
+  }, [t]);
 
   useEffect(() => {
     let active = true;
@@ -221,7 +288,7 @@ export default function AddPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadTopics]);
 
   useEffect(() => {
     previewsRef.current = imagePreviews;
@@ -249,7 +316,7 @@ export default function AddPage() {
 
   async function handleAdminLogin() {
     if (!authToken.trim()) {
-      setAuthError("Informe um token de admin.");
+      setAuthError(t("add.error.adminTokenRequired"));
       return;
     }
 
@@ -271,7 +338,7 @@ export default function AddPage() {
       };
 
       if (!response.ok || !data.session) {
-        setAuthError(data.error ?? "Falha ao autenticar.");
+        setAuthError(data.error ?? t("add.error.authFailed"));
         return;
       }
 
@@ -279,7 +346,7 @@ export default function AddPage() {
       setAuthToken("");
       await loadTopics();
     } catch {
-      setAuthError("Falha ao autenticar.");
+      setAuthError(t("add.error.authFailed"));
     } finally {
       setIsAuthSubmitting(false);
     }
@@ -351,18 +418,18 @@ export default function AddPage() {
         `/api/quiz-builder?topicId=${selectedTopic.id}&quizId=${quizId}`
       );
       if (res.status === 401 || res.status === 403) {
-        setQuizError("Sessão de admin inválida. Faça login novamente.");
+        setQuizError(t("add.error.invalidSession"));
         setAdminSession(null);
         setLifecycle(null);
         return;
       }
-      if (!res.ok) throw new Error("Falha ao carregar quiz.");
+      if (!res.ok) throw new Error(t("add.error.loadQuiz"));
       const data = (await res.json()) as {
         quiz?: ParsedQuiz;
         lifecycle?: QuizLifecycleRecord;
       };
       if (!data.quiz || !Array.isArray(data.quiz.questions)) {
-        throw new Error("Quiz inválido.");
+        throw new Error(t("add.error.invalidQuiz"));
       }
       setSelectedQuizId(quizId);
       setQuizDraft(quizId);
@@ -383,7 +450,7 @@ export default function AddPage() {
       setLifecycle(data.lifecycle ?? null);
       setLifecycleError(null);
     } catch (err) {
-      setQuizError(err instanceof Error ? err.message : "Falha ao carregar quiz.");
+      setQuizError(err instanceof Error ? err.message : t("add.error.loadQuiz"));
       setLifecycle(null);
     } finally {
       setIsLoadingQuiz(false);
@@ -404,16 +471,18 @@ export default function AddPage() {
       const text = await file.text();
       const parsed = JSON.parse(text) as ParsedQuiz;
       if (!Array.isArray(parsed.questions) || parsed.questions.length === 0) {
-        setQuizError("O JSON precisa de uma lista de perguntas.");
+        setQuizError(t("add.error.questionsRequired"));
         return;
       }
 
       const normalized = parsed.questions.map((question, idx) => {
         const id = String(question?.id ?? `q${idx + 1}`);
         const title = String(question?.title ?? "").trim();
-        if (!title) throw new Error(`Título ausente na pergunta ${idx + 1}.`);
+        if (!title) {
+          throw new Error(t("add.error.questionTitleMissing", { index: idx + 1 }));
+        }
         if (!question?.options || typeof question.options !== "object") {
-          throw new Error(`Opções inválidas na pergunta ${idx + 1}.`);
+          throw new Error(t("add.error.questionOptionsInvalid", { index: idx + 1 }));
         }
         return {
           id,
@@ -428,7 +497,7 @@ export default function AddPage() {
       setImageFiles(new Array(normalized.length).fill(null));
       clearPreviews();
     } catch (err) {
-      setQuizError(err instanceof Error ? err.message : "JSON inválido ou incompleto.");
+      setQuizError(err instanceof Error ? err.message : t("add.error.invalidJson"));
     }
   }
 
@@ -462,7 +531,7 @@ export default function AddPage() {
     extra?: { versionId?: string; flagId?: string; reason?: string; comment?: string }
   ) {
     if (!selectedTopic || !selectedQuizId) {
-      setLifecycleError("Selecione um quiz existente para usar governança.");
+      setLifecycleError(t("add.error.governanceQuizRequired"));
       return;
     }
 
@@ -491,7 +560,7 @@ export default function AddPage() {
       };
 
       if (!response.ok || !data.lifecycle) {
-        setLifecycleError(data.error ?? "Falha na ação de governança.");
+        setLifecycleError(data.error ?? t("add.error.governanceActionFailed"));
         if (response.status === 401 || response.status === 403) {
           setAdminSession(null);
         }
@@ -510,7 +579,7 @@ export default function AddPage() {
         await loadExistingQuiz(selectedQuizId);
       }
     } catch {
-      setLifecycleError("Falha na ação de governança.");
+      setLifecycleError(t("add.error.governanceActionFailed"));
     } finally {
       setLifecycleBusyAction(null);
     }
@@ -534,7 +603,7 @@ export default function AddPage() {
       const form = new FormData();
       form.append("topicId", selectedTopic.id);
       const quizId = quizMode === "existing" ? selectedQuizId : quizSlug;
-      if (!quizId) throw new Error("Quiz inválido.");
+      if (!quizId) throw new Error(t("add.error.invalidQuiz"));
       form.append("quizId", quizId);
       if (quizMode === "new") {
         if (quizTitle.trim()) form.append("quizTitle", quizTitle.trim());
@@ -561,17 +630,17 @@ export default function AddPage() {
         }
         if (data.code === "RATE_LIMITED" && data.retryAfterMs) {
           setSaveError(
-            `Muitas tentativas. Tente novamente em ${Math.ceil(
-              data.retryAfterMs / 1000
-            )}s.`
+            t("add.error.rateLimited", {
+              seconds: Math.ceil(data.retryAfterMs / 1000),
+            })
           );
           return;
         }
-        setSaveError(data?.error ?? "Falha ao salvar o quiz.");
+        setSaveError(data?.error ?? t("add.error.saveQuiz"));
         return;
       }
 
-      setSaveSuccess("Quiz salvo com sucesso.");
+      setSaveSuccess(t("add.success.saveQuiz"));
       setStep(0);
       setTopicDraft("");
       setSelectedTopic(null);
@@ -591,7 +660,7 @@ export default function AddPage() {
 
       await loadTopics();
     } catch {
-      setSaveError("Falha ao salvar o quiz.");
+      setSaveError(t("add.error.saveQuiz"));
     } finally {
       setIsSaving(false);
     }
@@ -639,7 +708,7 @@ export default function AddPage() {
     return (
       <main className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 p-4 sm:p-8 text-white">
         <div className="mx-auto w-full max-w-3xl rounded-3xl border border-white/10 bg-black/30 p-8 text-center">
-          Verificando sessão de admin...
+          {t("add.session.checking")}
         </div>
       </main>
     );
@@ -649,21 +718,21 @@ export default function AddPage() {
     return (
       <main className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 p-4 sm:p-8 text-white">
         <div className="mx-auto w-full max-w-3xl rounded-3xl border border-white/10 bg-black/30 p-8">
-          <div className="text-sm opacity-70">Admin</div>
-          <div className="text-3xl font-semibold">Acesso ao painel de quizzes</div>
+          <div className="text-sm opacity-70">{t("add.auth.badge")}</div>
+          <div className="text-3xl font-semibold">{t("add.auth.title")}</div>
           <div className="mt-2 text-sm opacity-70">
-            Entre com um token de admin para iniciar uma sessão autenticada.
+            {t("add.auth.subtitle")}
           </div>
           <div className="mt-6 space-y-3">
             <label className="block text-sm opacity-80" htmlFor="admin-login-token">
-              Token
+              {t("add.auth.token")}
             </label>
             <input
               id="admin-login-token"
               type="password"
               value={authToken}
               onChange={(e) => setAuthToken(e.target.value)}
-              placeholder="Cole aqui seu token de admin"
+              placeholder={t("add.auth.placeholder")}
               className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-white/20"
             />
             {authError && <div className="text-sm text-rose-200">{authError}</div>}
@@ -673,7 +742,7 @@ export default function AddPage() {
               disabled={isAuthSubmitting}
               className="rounded-xl bg-emerald-500/30 px-4 py-2 text-sm font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
             >
-              {isAuthSubmitting ? "Autenticando..." : "Entrar"}
+              {isAuthSubmitting ? t("add.auth.submitting") : t("add.auth.submit")}
             </button>
           </div>
         </div>
@@ -686,13 +755,16 @@ export default function AddPage() {
       <div className="mx-auto w-full max-w-5xl">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="text-sm opacity-70">Criador de quizzes</div>
-            <div className="text-3xl font-semibold">Adicionar novo quiz</div>
+            <div className="text-sm opacity-70">{t("add.badge")}</div>
+            <div className="text-3xl font-semibold">{t("add.title")}</div>
             <div className="mt-2 text-sm opacity-70">
-              Configure o tema, envie o JSON e associe imagens para cada pergunta.
+              {t("add.subtitle")}
             </div>
             <div className="mt-2 text-xs opacity-70">
-              Sessão: <span className="font-semibold">{adminSession.role}</span>
+              {t("add.sessionRole")}{" "}
+              <span className="font-semibold">
+                {roleLabels[adminSession.role] ?? adminSession.role}
+              </span>
             </div>
           </div>
           <button
@@ -700,18 +772,18 @@ export default function AddPage() {
             onClick={handleAdminLogout}
             className="rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold hover:bg-white/20 transition"
           >
-            Sair
+            {t("add.logout")}
           </button>
         </div>
 
         {!canMutate && (
           <div className="mb-4 rounded-2xl bg-amber-500/15 p-4 text-amber-100">
-            Sua sessão é somente leitura. Use um token com permissão de editor/admin para salvar alterações.
+            {t("add.readonly")}
           </div>
         )}
 
         <div className="mb-6 flex flex-wrap gap-2">
-          {steps.map((label, idx) => (
+          {stepLabels.map((label, idx) => (
             <div
               key={label}
               className={[
@@ -732,32 +804,32 @@ export default function AddPage() {
 
         {step === 0 && (
           <section className="rounded-3xl bg-white/10 p-6 backdrop-blur">
-            <div className="text-xl font-semibold">Escolha ou crie um tema</div>
+            <div className="text-xl font-semibold">{t("add.topic.title")}</div>
             <div className="mt-2 text-sm opacity-80">
-              Selecione um tema existente ou crie um novo usando um nome com
-              mais de 3 caracteres.
+              {t("add.topic.subtitle")}
             </div>
 
             <div className="mt-5 grid gap-4">
               <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
-                <div className="text-sm opacity-70">Novo tema</div>
+                <div className="text-sm opacity-70">{t("add.topic.new")}</div>
                 <input
                   value={topicDraft}
                   onChange={(e) => setTopicDraft(e.target.value)}
-                  placeholder="Ex.: Conhecimentos gerais"
+                  placeholder={t("add.topic.placeholder")}
                   className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-white/20"
                 />
                 <div className="mt-2 text-xs opacity-70">
-                  Slug: <span className="font-semibold">{topicSlug || "—"}</span>
+                  {t("add.slug")}{" "}
+                  <span className="font-semibold">{topicSlug || "—"}</span>
                 </div>
                 {topicDuplicate && (
                   <div className="mt-2 text-xs text-rose-200">
-                    Já existe um tema com este slug.
+                    {t("add.topic.duplicate")}
                   </div>
                 )}
                 {!topicSlugOk && topicDraft.trim() && (
                   <div className="mt-2 text-xs text-rose-200">
-                    O slug precisa usar apenas letras, números e hífens.
+                    {t("add.slug.invalid")}
                   </div>
                 )}
                 <button
@@ -766,14 +838,14 @@ export default function AddPage() {
                   disabled={!topicNameOk || !topicSlugOk || topicDuplicate}
                   className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                 >
-                  Usar este tema
+                  {t("add.topic.use")}
                 </button>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
-                <div className="text-sm opacity-70">Temas existentes</div>
+                <div className="text-sm opacity-70">{t("add.topic.existing")}</div>
                 {isLoadingTopics ? (
-                  <div className="mt-3 text-sm opacity-80">Carregando…</div>
+                  <div className="mt-3 text-sm opacity-80">{t("common.loading")}</div>
                 ) : topicsError ? (
                   <div className="mt-3 text-sm text-rose-200">{topicsError}</div>
                 ) : (
@@ -798,12 +870,14 @@ export default function AddPage() {
                           >
                             <div className="font-semibold">{topic.title}</div>
                             <div className="text-xs opacity-70">
-                              {topic.quizzes.length} quizzes
+                              {t("add.topic.quizCount", { count: topic.quizzes.length })}
                             </div>
                             <div className="text-xs opacity-70">
                               {missingImages === 0
-                                ? "Imagens completas ✅"
-                                : `Imagens faltando: ${missingImages} 🖼️`}
+                                ? t("add.topic.imagesComplete")
+                                : t("add.topic.imagesMissing", {
+                                    count: missingImages,
+                                  })}
                             </div>
                           </button>
                         );
@@ -819,10 +893,13 @@ export default function AddPage() {
                           disabled={topicsPageSafe === 0}
                           className="rounded-lg bg-white/10 px-3 py-1 font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                         >
-                          ← Anterior
+                          {`← ${t("add.pagination.previous")}`}
                         </button>
                         <div>
-                          Página {topicsPageSafe + 1} de {topicsPageCount}
+                          {t("add.pagination.pageOf", {
+                            current: topicsPageSafe + 1,
+                            total: topicsPageCount,
+                          })}
                         </div>
                         <button
                           type="button"
@@ -834,7 +911,7 @@ export default function AddPage() {
                           disabled={topicsPageSafe >= topicsPageCount - 1}
                           className="rounded-lg bg-white/10 px-3 py-1 font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                         >
-                          Próxima →
+                          {`${t("add.pagination.next")} →`}
                         </button>
                       </div>
                     )}
@@ -847,11 +924,11 @@ export default function AddPage() {
               <div className="text-sm opacity-70">
                 {selectedTopic ? (
                   <>
-                    Selecionado:{" "}
+                    {t("add.topic.selected")}{" "}
                     <span className="font-semibold">{selectedTopic.id}</span>
                   </>
                 ) : (
-                  "Selecione um tema para continuar."
+                  t("add.topic.selectPrompt")
                 )}
               </div>
               <button
@@ -865,7 +942,7 @@ export default function AddPage() {
                 }}
                 className="rounded-xl bg-emerald-500/30 px-4 py-2 text-sm font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
               >
-                Próximo →
+                {`${t("add.next")} →`}
               </button>
             </div>
           </section>
@@ -873,9 +950,9 @@ export default function AddPage() {
 
         {step === 1 && (
           <section className="rounded-3xl bg-white/10 p-6 backdrop-blur">
-            <div className="text-xl font-semibold">Defina o quiz e envie o JSON</div>
+            <div className="text-xl font-semibold">{t("add.quiz.title")}</div>
             <div className="mt-2 text-sm opacity-80">
-              Escolha um nome único e carregue o arquivo com as perguntas.
+              {t("add.quiz.subtitle")}
             </div>
 
             <div
@@ -910,7 +987,7 @@ export default function AddPage() {
                         : "bg-white/10 hover:bg-white/20",
                     ].join(" ")}
                   >
-                    Novo quiz
+                    {t("add.quiz.mode.new")}
                   </button>
                   <button
                     type="button"
@@ -936,13 +1013,13 @@ export default function AddPage() {
                         : "bg-white/10 hover:bg-white/20",
                     ].join(" ")}
                   >
-                    Quiz existente
+                    {t("add.quiz.mode.existing")}
                   </button>
                 </div>
 
                 {quizMode === "existing" ? (
                   <>
-                    <div className="text-sm opacity-70">Selecione um quiz</div>
+                    <div className="text-sm opacity-70">{t("add.quiz.selectExisting")}</div>
                     {currentTopic && currentTopic.quizzes.length > 0 ? (
                       <>
                         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -963,19 +1040,27 @@ export default function AddPage() {
                               >
                                 <div className="font-semibold">{quiz.title}</div>
                                 <div className="text-xs opacity-70">
-                                  {quiz.questionCount} perguntas
+                                  {t("add.quiz.questionCount", {
+                                    count: quiz.questionCount,
+                                  })}
                                 </div>
                                 <div className="text-xs opacity-70">
-                                  [{imageCount}/{quiz.questionCount}] imagens
+                                  {t("add.quiz.imageCount", {
+                                    current: imageCount,
+                                    total: quiz.questionCount,
+                                  })}
                                 </div>
                                 <div className="text-xs opacity-80">
-                                  Estado:{" "}
+                                  {t("add.quiz.state")}{" "}
                                   <span className="font-semibold">
-                                    {LIFECYCLE_LABELS[quiz.state] ?? quiz.state}
+                                    {lifecycleLabels[quiz.state] ?? quiz.state}
                                   </span>
                                 </div>
                                 <div className="text-xs opacity-70">
-                                  Flags abertas: {quiz.openFlags} • Comentários: {quiz.commentsCount}
+                                  {t("add.quiz.flagCommentSummary", {
+                                    flags: quiz.openFlags,
+                                    comments: quiz.commentsCount,
+                                  })}
                                 </div>
                               </button>
                             );
@@ -991,10 +1076,13 @@ export default function AddPage() {
                               disabled={quizzesPageSafe === 0}
                               className="rounded-lg bg-white/10 px-3 py-1 font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                             >
-                              ← Anterior
+                              {`← ${t("add.pagination.previous")}`}
                             </button>
                             <div>
-                              Página {quizzesPageSafe + 1} de {quizzesPageCount}
+                              {t("add.pagination.pageOf", {
+                                current: quizzesPageSafe + 1,
+                                total: quizzesPageCount,
+                              })}
                             </div>
                             <button
                               type="button"
@@ -1006,60 +1094,61 @@ export default function AddPage() {
                               disabled={quizzesPageSafe >= quizzesPageCount - 1}
                               className="rounded-lg bg-white/10 px-3 py-1 font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                             >
-                              Próxima →
+                              {`${t("add.pagination.next")} →`}
                             </button>
                           </div>
                         )}
                       </>
                     ) : (
                       <div className="mt-3 text-sm opacity-70">
-                        Nenhum quiz disponível neste tema.
+                        {t("add.quiz.noneAvailable")}
                       </div>
                     )}
                     {isLoadingQuiz && (
                       <div className="mt-3 text-sm opacity-70">
-                        Carregando quiz...
+                        {t("add.quiz.loading")}
                       </div>
                     )}
                   </>
                 ) : (
                   <>
-                    <div className="text-sm opacity-70">Nome do quiz</div>
+                    <div className="text-sm opacity-70">{t("add.quiz.name")}</div>
                     <input
                       value={quizDraft}
                       onChange={(e) => setQuizDraft(e.target.value)}
-                      placeholder="Ex.: Quiz 6"
+                      placeholder={t("add.quiz.placeholder")}
                       className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-white/20"
                     />
                     <div className="mt-2 text-xs opacity-70">
-                      Slug: <span className="font-semibold">{quizSlug || "—"}</span>
+                      {t("add.slug")}{" "}
+                      <span className="font-semibold">{quizSlug || "—"}</span>
                     </div>
                     {quizDuplicate && (
                       <div className="mt-2 text-xs text-rose-200">
-                        Já existe um quiz com este nome neste tema.
+                        {t("add.quiz.duplicate")}
                       </div>
                     )}
                     {!quizSlugOk && quizDraft.trim() && (
                       <div className="mt-2 text-xs text-rose-200">
-                        O slug precisa usar apenas letras, números e hífens.
+                        {t("add.slug.invalid")}
                       </div>
                     )}
                     <div className="mt-4 text-sm opacity-70">
-                      Título (opcional)
+                      {t("add.quiz.optionalTitle")}
                     </div>
                     <input
                       value={quizTitle}
                       onChange={(e) => setQuizTitle(e.target.value)}
-                      placeholder="Texto que aparece para os jogadores"
+                      placeholder={t("add.quiz.titlePlaceholder")}
                       className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-white/20"
                     />
-                    <div className="mt-4 text-sm opacity-70">Arquivo JSON</div>
+                    <div className="mt-4 text-sm opacity-70">{t("add.quiz.jsonFile")}</div>
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       <label
                         htmlFor="quiz-json-file"
                         className="cursor-pointer rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold transition hover:bg-white/20"
                       >
-                        Selecionar arquivo
+                        {t("add.quiz.selectFile")}
                       </label>
                       <input
                         id="quiz-json-file"
@@ -1069,7 +1158,7 @@ export default function AddPage() {
                         className="hidden"
                       />
                       <div className="text-xs opacity-70">
-                        {quizFile ? quizFile.name : "Nenhum arquivo selecionado"}
+                        {quizFile ? quizFile.name : t("add.quiz.noFile")}
                       </div>
                     </div>
                   </>
@@ -1080,11 +1169,11 @@ export default function AddPage() {
               </div>
               {quizMode !== "existing" && (
                 <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
-                  <div className="text-sm opacity-70">Prévia do JSON</div>
+                  <div className="text-sm opacity-70">{t("add.preview.title")}</div>
                   {quizData ? (
                     <div className="mt-3 space-y-2 text-sm">
                       <div>
-                        <span className="opacity-70">Título:</span>{" "}
+                        <span className="opacity-70">{t("add.preview.quizTitle")}</span>{" "}
                         <span className="font-semibold">
                           {quizData.title ||
                             quizTitle ||
@@ -1093,7 +1182,7 @@ export default function AddPage() {
                         </span>
                       </div>
                       <div>
-                        <span className="opacity-70">Perguntas:</span>{" "}
+                        <span className="opacity-70">{t("add.preview.questions")}</span>{" "}
                         <span className="font-semibold">
                           {quizData.questions.length}
                         </span>
@@ -1101,13 +1190,13 @@ export default function AddPage() {
                     </div>
                   ) : (
                     <div className="mt-3 text-sm opacity-70">
-                      Nenhum JSON carregado ainda.
+                      {t("add.preview.empty")}
                     </div>
                   )}
 
                   {currentTopic && (
                     <div className="mt-4 text-xs opacity-70">
-                      Tema atual:{" "}
+                      {t("add.preview.currentTopic")}{" "}
                       <span className="font-semibold">
                         {currentTopic.title}
                       </span>
@@ -1119,17 +1208,17 @@ export default function AddPage() {
 
             {quizMode === "existing" && (
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/30 p-4">
-                <div className="text-sm opacity-70">Prévia do JSON</div>
+                <div className="text-sm opacity-70">{t("add.preview.title")}</div>
                 {quizData ? (
                   <div className="mt-3 space-y-2 text-sm">
                     <div>
-                      <span className="opacity-70">Título:</span>{" "}
+                      <span className="opacity-70">{t("add.preview.quizTitle")}</span>{" "}
                       <span className="font-semibold">
                         {quizData.title || quizTitle || selectedQuizId || quizSlug}
                       </span>
                     </div>
                     <div>
-                      <span className="opacity-70">Perguntas:</span>{" "}
+                      <span className="opacity-70">{t("add.preview.questions")}</span>{" "}
                       <span className="font-semibold">
                         {quizData.questions.length}
                       </span>
@@ -1137,13 +1226,13 @@ export default function AddPage() {
                   </div>
                 ) : (
                   <div className="mt-3 text-sm opacity-70">
-                    Nenhum JSON carregado ainda.
+                    {t("add.preview.empty")}
                   </div>
                 )}
 
                 {currentTopic && (
                   <div className="mt-4 text-xs opacity-70">
-                    Tema atual:{" "}
+                    {t("add.preview.currentTopic")}{" "}
                     <span className="font-semibold">{currentTopic.title}</span>
                   </div>
                 )}
@@ -1152,16 +1241,18 @@ export default function AddPage() {
 
             {quizMode === "existing" && selectedQuizId && lifecycle && (
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/30 p-4">
-                <div className="text-sm opacity-70">Governança do quiz</div>
+                <div className="text-sm opacity-70">{t("add.governance.title")}</div>
                 <div className="mt-2 text-sm">
-                  Estado atual:{" "}
+                  {t("add.governance.currentState")}{" "}
                   <span className="font-semibold">
-                    {LIFECYCLE_LABELS[lifecycle.state] ?? lifecycle.state}
+                    {lifecycleLabels[lifecycle.state] ?? lifecycle.state}
                   </span>
                 </div>
                 <div className="mt-1 text-xs opacity-70">
-                  Versão atual: {lifecycle.currentVersionId ?? "—"} • Publicada:{" "}
-                  {lifecycle.publishedVersionId ?? "—"}
+                  {t("add.governance.versionLine", {
+                    current: lifecycle.currentVersionId ?? "—",
+                    published: lifecycle.publishedVersionId ?? "—",
+                  })}
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1172,8 +1263,8 @@ export default function AddPage() {
                     className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                   >
                     {lifecycleBusyAction === "submit_review"
-                      ? "Enviando..."
-                      : "Enviar para revisão"}
+                      ? t("add.governance.submittingReview")
+                      : t("add.governance.submitReview")}
                   </button>
                   <button
                     type="button"
@@ -1182,8 +1273,8 @@ export default function AddPage() {
                     className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                   >
                     {lifecycleBusyAction === "request_changes"
-                      ? "Aplicando..."
-                      : "Voltar para rascunho"}
+                      ? t("add.governance.requestingChanges")
+                      : t("add.governance.requestChanges")}
                   </button>
                   <button
                     type="button"
@@ -1191,7 +1282,9 @@ export default function AddPage() {
                     disabled={lifecycleBusyAction !== null || lifecycle.state !== "in_review"}
                     className="rounded-xl bg-emerald-500/30 px-3 py-2 text-xs font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
                   >
-                    {lifecycleBusyAction === "publish" ? "Publicando..." : "Publicar"}
+                    {lifecycleBusyAction === "publish"
+                      ? t("add.governance.publishing")
+                      : t("add.governance.publish")}
                   </button>
                   <button
                     type="button"
@@ -1199,7 +1292,9 @@ export default function AddPage() {
                     disabled={lifecycleBusyAction !== null || lifecycle.state !== "published"}
                     className="rounded-xl bg-amber-500/30 px-3 py-2 text-xs font-semibold hover:bg-amber-500/40 disabled:opacity-40 transition"
                   >
-                    {lifecycleBusyAction === "archive" ? "Arquivando..." : "Arquivar"}
+                    {lifecycleBusyAction === "archive"
+                      ? t("add.governance.archiving")
+                      : t("add.governance.archive")}
                   </button>
                 </div>
 
@@ -1211,20 +1306,20 @@ export default function AddPage() {
                     className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                   >
                     {lifecycleBusyAction === "restore_draft"
-                      ? "Restaurando..."
-                      : "Restaurar para rascunho"}
+                      ? t("add.governance.restoringDraft")
+                      : t("add.governance.restoreDraft")}
                   </button>
                 </div>
 
                 <div className="mt-4 text-xs opacity-80">
-                  Comentário de revisão/moderação (opcional)
+                  {t("add.governance.commentLabel")}
                 </div>
                 <textarea
                   value={lifecycleComment}
                   onChange={(e) => setLifecycleComment(e.target.value)}
                   rows={2}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white/20"
-                  placeholder="Ex.: ajustar consistência de alternativas na pergunta 3"
+                  placeholder={t("add.governance.commentPlaceholder")}
                 />
                 <div className="mt-2">
                   <button
@@ -1233,15 +1328,17 @@ export default function AddPage() {
                     disabled={lifecycleBusyAction !== null || !lifecycleComment.trim()}
                     className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                   >
-                    {lifecycleBusyAction === "comment" ? "Salvando..." : "Adicionar comentário"}
+                    {lifecycleBusyAction === "comment"
+                      ? t("add.governance.savingComment")
+                      : t("add.governance.addComment")}
                   </button>
                 </div>
 
-                <div className="mt-4 text-xs opacity-80">Flag de moderação</div>
+                <div className="mt-4 text-xs opacity-80">{t("add.governance.flagLabel")}</div>
                 <input
                   value={flagReason}
                   onChange={(e) => setFlagReason(e.target.value)}
-                  placeholder="Motivo da flag"
+                  placeholder={t("add.governance.flagPlaceholder")}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white/20"
                 />
                 <div className="mt-2">
@@ -1251,14 +1348,16 @@ export default function AddPage() {
                     disabled={lifecycleBusyAction !== null || !flagReason.trim()}
                     className="rounded-xl bg-rose-500/30 px-3 py-2 text-xs font-semibold hover:bg-rose-500/40 disabled:opacity-40 transition"
                   >
-                    {lifecycleBusyAction === "flag" ? "Sinalizando..." : "Criar flag"}
+                    {lifecycleBusyAction === "flag"
+                      ? t("add.governance.creatingFlag")
+                      : t("add.governance.createFlag")}
                   </button>
                 </div>
 
-                <div className="mt-4 text-xs opacity-80">Versões (rollback)</div>
+                <div className="mt-4 text-xs opacity-80">{t("add.governance.versions")}</div>
                 <div className="mt-2 max-h-44 space-y-2 overflow-auto pr-1">
                   {lifecycle.versions.length === 0 ? (
-                    <div className="text-xs opacity-70">Nenhuma versão registrada.</div>
+                    <div className="text-xs opacity-70">{t("add.governance.noVersions")}</div>
                   ) : (
                     lifecycle.versions
                       .slice()
@@ -1270,9 +1369,16 @@ export default function AddPage() {
                         >
                           <div className="font-semibold">{version.versionId}</div>
                           <div className="opacity-70">
-                            {new Date(version.createdAt).toLocaleString()} • {version.role}
+                            {new Intl.DateTimeFormat(localeTag, {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }).format(new Date(version.createdAt))}{" "}
+                            • {roleLabels[version.role] ?? version.role}
                           </div>
-                          <div className="opacity-70">Ação: {version.action}</div>
+                          <div className="opacity-70">
+                            {t("add.governance.action")}{" "}
+                            {auditActionLabels[version.action] ?? version.action}
+                          </div>
                           {version.note && <div className="opacity-80">{version.note}</div>}
                           <button
                             type="button"
@@ -1287,18 +1393,18 @@ export default function AddPage() {
                           >
                             {lifecycleBusyAction === "rollback" &&
                             lifecycle.currentVersionId !== version.versionId
-                              ? "Aplicando rollback..."
-                              : "Rollback para esta versão"}
+                              ? t("add.governance.rollingBack")
+                              : t("add.governance.rollback")}
                           </button>
                         </div>
                       ))
                   )}
                 </div>
 
-                <div className="mt-4 text-xs opacity-80">Flags</div>
+                <div className="mt-4 text-xs opacity-80">{t("add.governance.flags")}</div>
                 <div className="mt-2 space-y-2">
                   {lifecycle.flags.length === 0 ? (
-                    <div className="text-xs opacity-70">Sem flags.</div>
+                    <div className="text-xs opacity-70">{t("add.governance.noFlags")}</div>
                   ) : (
                     lifecycle.flags.map((flag) => (
                       <div
@@ -1307,7 +1413,7 @@ export default function AddPage() {
                       >
                         <div className="font-semibold">{flag.reason}</div>
                         <div className="opacity-70">
-                          {flag.status === "open" ? "Aberta" : "Resolvida"} • {flag.createdBy}
+                          {flagStatusLabels[flag.status] ?? flag.status} • {flag.createdBy}
                         </div>
                         {flag.status === "open" && (
                           <button
@@ -1321,11 +1427,114 @@ export default function AddPage() {
                             disabled={lifecycleBusyAction !== null}
                             className="mt-2 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20 disabled:opacity-40 transition"
                           >
-                            Resolver flag
+                            {t("add.governance.resolveFlag")}
                           </button>
                         )}
                       </div>
                     ))
+                  )}
+                </div>
+
+                <div className="mt-4 text-xs opacity-80">{t("add.governance.audit")}</div>
+                <div className="mt-2 max-h-52 space-y-2 overflow-auto pr-1">
+                  {lifecycle.audit.length === 0 ? (
+                    <div className="text-xs opacity-70">{t("add.governance.noAudit")}</div>
+                  ) : (
+                    lifecycle.audit
+                      .slice()
+                      .reverse()
+                      .map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="rounded-xl border border-white/10 bg-white/5 p-2 text-xs"
+                        >
+                          <div className="font-semibold">
+                            {auditActionLabels[entry.action] ?? entry.action} • {entry.actor}
+                          </div>
+                          <div className="opacity-70">
+                            {new Intl.DateTimeFormat(localeTag, {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }).format(new Date(entry.createdAt))}{" "}
+                            • {roleLabels[entry.role] ?? entry.role}
+                          </div>
+                          {entry.fromState || entry.toState ? (
+                            <div className="opacity-70">
+                              {t("add.audit.stateChange", {
+                                from:
+                                  (entry.fromState &&
+                                    (lifecycleLabels[entry.fromState] ?? entry.fromState)) ||
+                                  "—",
+                                to:
+                                  (entry.toState &&
+                                    (lifecycleLabels[entry.toState] ?? entry.toState)) ||
+                                  "—",
+                              })}
+                            </div>
+                          ) : null}
+                          {entry.versionId ? (
+                            <div className="opacity-70">
+                              {t("add.audit.version", { version: entry.versionId })}
+                            </div>
+                          ) : null}
+                          {entry.note ? <div className="opacity-80">{entry.note}</div> : null}
+                          {entry.changes ? (
+                            <div className="mt-2 rounded-lg bg-black/30 px-2 py-2 text-[11px] opacity-90">
+                              <div>
+                                {t("add.audit.questionCount", {
+                                  before: entry.changes.questionCountBefore,
+                                  after: entry.changes.questionCountAfter,
+                                })}
+                              </div>
+                              {entry.changes.titleChanged ? (
+                                <div>{t("add.audit.titleChanged")}</div>
+                              ) : null}
+                              {entry.changes.addedQuestionIds.length > 0 ? (
+                                <div>
+                                  {t("add.audit.addedQuestions", {
+                                    ids: entry.changes.addedQuestionIds.join(", "),
+                                  })}
+                                </div>
+                              ) : null}
+                              {entry.changes.removedQuestionIds.length > 0 ? (
+                                <div>
+                                  {t("add.audit.removedQuestions", {
+                                    ids: entry.changes.removedQuestionIds.join(", "),
+                                  })}
+                                </div>
+                              ) : null}
+                              {entry.changes.changedQuestionIds.length > 0 ? (
+                                <div>
+                                  {t("add.audit.changedQuestions", {
+                                    ids: entry.changes.changedQuestionIds.join(", "),
+                                  })}
+                                </div>
+                              ) : null}
+                              {entry.changes.optionTextChangeCount > 0 ? (
+                                <div>
+                                  {t("add.audit.optionChanges", {
+                                    count: entry.changes.optionTextChangeCount,
+                                  })}
+                                </div>
+                              ) : null}
+                              {entry.changes.correctAnswerChangeCount > 0 ? (
+                                <div>
+                                  {t("add.audit.correctChanges", {
+                                    count: entry.changes.correctAnswerChangeCount,
+                                  })}
+                                </div>
+                              ) : null}
+                              {entry.changes.imageChangeCount > 0 ? (
+                                <div>
+                                  {t("add.audit.imageChanges", {
+                                    count: entry.changes.imageChangeCount,
+                                  })}
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      ))
                   )}
                 </div>
 
@@ -1343,7 +1552,7 @@ export default function AddPage() {
                 onClick={() => setStep(0)}
                 className="rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20 transition"
               >
-                ← Voltar
+                {`← ${t("common.back")}`}
               </button>
               <button
                 type="button"
@@ -1351,7 +1560,7 @@ export default function AddPage() {
                 onClick={() => setStep(2)}
                 className="rounded-xl bg-emerald-500/30 px-4 py-2 text-sm font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
               >
-                Próximo →
+                {`${t("add.next")} →`}
               </button>
             </div>
           </section>
@@ -1359,11 +1568,9 @@ export default function AddPage() {
 
         {step === 2 && quizData && (
           <section className="rounded-3xl bg-white/10 p-6 backdrop-blur">
-            <div className="text-xl font-semibold">
-              Escolha as imagens das perguntas
-            </div>
+            <div className="text-xl font-semibold">{t("add.images.title")}</div>
             <div className="mt-2 text-sm opacity-80">
-              Imagens JPG serão salvas como q1.jpg, q2.jpg e assim por diante.
+              {t("add.images.subtitle")}
             </div>
 
             <div className="mt-5 grid gap-4">
@@ -1380,11 +1587,14 @@ export default function AddPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="text-sm opacity-70">
-                          Pergunta {idx + 1} • {question.id}
+                          {t("add.images.questionLabel", {
+                            index: idx + 1,
+                            id: question.id,
+                          })}
                         </div>
                         <div className="text-lg font-semibold">{question.title}</div>
                         <div className="text-xs opacity-70">
-                          Arquivo: q{idx + 1}.jpg
+                          {t("add.images.fileName", { index: idx + 1 })}
                         </div>
                       </div>
                     </div>
@@ -1412,7 +1622,7 @@ export default function AddPage() {
                           htmlFor={`question-image-${idx}`}
                           className="cursor-pointer rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold transition hover:bg-white/20"
                         >
-                          Buscar imagem
+                          {t("add.images.pick")}
                         </label>
                         <input
                           id={`question-image-${idx}`}
@@ -1422,7 +1632,7 @@ export default function AddPage() {
                             const file = e.target.files?.[0] ?? null;
                             if (file && !isJpeg(file)) {
                               setSaveError(
-                                `A imagem da pergunta ${idx + 1} precisa ser JPG.`
+                                t("add.images.jpgOnly", { index: idx + 1 })
                               );
                               return;
                             }
@@ -1434,14 +1644,14 @@ export default function AddPage() {
                           className="max-w-[220px] truncate text-xs opacity-70"
                           title={selectedImageName ?? undefined}
                         >
-                          {selectedImageName ?? "Nenhum arquivo selecionado"}
+                          {selectedImageName ?? t("add.quiz.noFile")}
                         </div>
                       </div>
                       <QuestionImage
                         src={preview || existingImage}
                         alt=""
                         className="h-20 w-32 rounded-xl object-cover"
-                        placeholderLabel="Imagem ausente"
+                        placeholderLabel={t("add.images.missing")}
                         placeholderIcon={<FiImage className="h-6 w-6 text-white/80" />}
                         placeholderClassName="bg-gradient-to-br from-sky-500/30 via-blue-500/20 to-slate-950/20 text-white/80 border-sky-200/20"
                       />
@@ -1451,23 +1661,23 @@ export default function AddPage() {
                           onClick={() => setQuestionImage(idx, null)}
                           className="rounded-xl bg-white/10 px-3 py-1 text-xs font-semibold hover:bg-white/20 transition"
                         >
-                          Remover imagem
+                          {t("add.images.remove")}
                         </button>
                       )}
                       {existingImage && imageFiles[idx] && (
                         <div className="text-xs text-amber-200">
-                          Esta imagem será sobrescrita.
+                          {t("add.images.overwrite")}
                         </div>
                       )}
                       {!existingImage && !imageFiles[idx] && (
-                        <div className="text-xs opacity-70">Sem imagem.</div>
+                        <div className="text-xs opacity-70">{t("add.images.noImage")}</div>
                       )}
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       {isAnswerRevealed && (
                         <div className="text-xs text-emerald-200">
-                          Resposta correta:{" "}
+                          {t("add.images.correctAnswer")}{" "}
                           <span className="font-semibold">{question.correct}</span>
                         </div>
                       )}
@@ -1481,7 +1691,9 @@ export default function AddPage() {
                         }
                         className="ml-auto rounded-xl bg-white/10 px-3 py-1 text-xs font-semibold hover:bg-white/20 transition"
                       >
-                        {isAnswerRevealed ? "Ocultar resposta" : "Mostrar resposta"}
+                        {isAnswerRevealed
+                          ? t("add.images.hideAnswer")
+                          : t("add.images.showAnswer")}
                       </button>
                     </div>
                   </div>
@@ -1501,7 +1713,7 @@ export default function AddPage() {
                 onClick={() => setStep(1)}
                 className="rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20 transition"
               >
-                ← Voltar
+                {`← ${t("common.back")}`}
               </button>
               <button
                 type="button"
@@ -1509,7 +1721,11 @@ export default function AddPage() {
                 onClick={handleSave}
                 className="rounded-xl bg-emerald-500/30 px-4 py-2 text-sm font-semibold hover:bg-emerald-500/40 disabled:opacity-40 transition"
               >
-                {isSaving ? "Salvando…" : canMutate ? "Salvar quiz" : "Sem permissão para salvar"}
+                {isSaving
+                  ? t("add.saving")
+                  : canMutate
+                    ? t("add.save")
+                    : t("add.noPermission")}
               </button>
             </div>
           </section>

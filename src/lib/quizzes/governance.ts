@@ -1,8 +1,17 @@
 import { randomUUID } from "crypto";
-import fs from "fs/promises";
-import path from "path";
 import type { AdminRole } from "../ops/adminAuth";
 import type { QuizV2 } from "./types";
+import {
+  hasGovernanceRecordInStore,
+  listGovernanceRecordsFromStore,
+  listQuizIdsFromStore,
+  readGovernanceRecordFromStore,
+  readGovernanceVersionFromStore,
+  readQuizFromStore,
+  writeGovernanceRecordToStore,
+  writeGovernanceVersionToStore,
+  writeQuizToStore,
+} from "./store";
 import { validateQuiz } from "./validate";
 
 export type QuizLifecycleState = "draft" | "in_review" | "published" | "archived";
@@ -59,6 +68,18 @@ export type QuizFlag = {
   resolutionNote?: string;
 };
 
+export type QuizContentChangeSummary = {
+  titleChanged: boolean;
+  questionCountBefore: number;
+  questionCountAfter: number;
+  addedQuestionIds: string[];
+  removedQuestionIds: string[];
+  changedQuestionIds: string[];
+  optionTextChangeCount: number;
+  correctAnswerChangeCount: number;
+  imageChangeCount: number;
+};
+
 export type QuizAuditEntry = {
   id: string;
   createdAt: string;
@@ -69,6 +90,7 @@ export type QuizAuditEntry = {
   toState?: QuizLifecycleState;
   versionId?: string;
   note?: string;
+  changes?: QuizContentChangeSummary;
 };
 
 export type QuizGovernanceRecord = {
@@ -99,11 +121,6 @@ export type QuizLifecycleSummary = {
   updatedAt: string;
 };
 
-export const GOVERNANCE_ROOT = path.join(process.cwd(), "data", "quiz-governance");
-const RECORDS_ROOT = path.join(GOVERNANCE_ROOT, "records");
-const VERSIONS_ROOT = path.join(GOVERNANCE_ROOT, "versions");
-const QUIZ_ROOT = path.join(process.cwd(), "data", "quizzes");
-
 const QUIZ_TOPIC_MARKER = "-quiz-";
 
 function nowIso() {
@@ -112,22 +129,6 @@ function nowIso() {
 
 function makeId(prefix: string) {
   return `${prefix}_${Date.now()}_${randomUUID().slice(0, 8)}`;
-}
-
-function quizRecordPath(quizId: string) {
-  return path.join(RECORDS_ROOT, `${quizId}.json`);
-}
-
-function quizVersionDir(quizId: string) {
-  return path.join(VERSIONS_ROOT, quizId);
-}
-
-function quizVersionPath(quizId: string, versionId: string) {
-  return path.join(quizVersionDir(quizId), `${versionId}.json`);
-}
-
-function runtimeQuizPath(quizId: string) {
-  return path.join(QUIZ_ROOT, `${quizId}.json`);
 }
 
 function normalizeRecord(input: QuizGovernanceRecord): QuizGovernanceRecord {
@@ -168,79 +169,33 @@ function deriveTopicAndLocalQuizId(canonicalQuizId: string) {
   };
 }
 
-async function pathExists(filePath: string) {
-  try {
-    await fs.access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function readJsonFile<T>(filePath: string): Promise<T | null> {
-  let raw: string;
-  try {
-    raw = await fs.readFile(filePath, "utf8");
-  } catch {
-    return null;
-  }
-
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-}
-
-async function writeJsonFile(filePath: string, value: unknown) {
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-}
-
-async function ensureGovernanceDirs() {
-  await fs.mkdir(RECORDS_ROOT, { recursive: true });
-  await fs.mkdir(VERSIONS_ROOT, { recursive: true });
-}
-
 export async function readRuntimeQuiz(quizId: string): Promise<QuizV2 | null> {
-  const parsed = await readJsonFile<QuizV2>(runtimeQuizPath(quizId));
-  if (!parsed) return null;
-  const validation = validateQuiz(parsed);
-  if (!validation.ok) return null;
-  return parsed;
+  return readQuizFromStore(quizId);
 }
 
 async function writeRuntimeQuiz(quiz: QuizV2) {
-  await fs.mkdir(QUIZ_ROOT, { recursive: true });
-  await fs.writeFile(runtimeQuizPath(quiz.id), `${JSON.stringify(quiz, null, 2)}\n`, "utf8");
+  await writeQuizToStore(quiz);
 }
 
 export async function getQuizGovernanceRecord(quizId: string): Promise<QuizGovernanceRecord | null> {
-  const parsed = await readJsonFile<QuizGovernanceRecord>(quizRecordPath(quizId));
+  const parsed = await readGovernanceRecordFromStore(quizId);
   if (!parsed) return null;
   return normalizeRecord(parsed);
 }
 
 async function saveQuizGovernanceRecord(record: QuizGovernanceRecord) {
-  await ensureGovernanceDirs();
-  await writeJsonFile(quizRecordPath(record.quizId), record);
+  await writeGovernanceRecordToStore(record);
 }
 
 export async function readQuizVersion(
   quizId: string,
   versionId: string
 ): Promise<QuizVersionSnapshot | null> {
-  const parsed = await readJsonFile<QuizVersionSnapshot>(quizVersionPath(quizId, versionId));
-  if (!parsed) return null;
-  const validation = validateQuiz(parsed.quiz);
-  if (!validation.ok) return null;
-  return parsed;
+  return readGovernanceVersionFromStore(quizId, versionId);
 }
 
 async function writeQuizVersion(snapshot: QuizVersionSnapshot) {
-  await ensureGovernanceDirs();
-  await fs.mkdir(quizVersionDir(snapshot.quizId), { recursive: true });
-  await writeJsonFile(quizVersionPath(snapshot.quizId, snapshot.versionId), snapshot);
+  await writeGovernanceVersionToStore(snapshot);
 }
 
 function withAudit(
@@ -264,6 +219,80 @@ function addComment(record: QuizGovernanceRecord, identity: QuizLifecycleIdentit
     role: identity.role,
     message: text,
   });
+}
+
+function compareOptions(
+  previous: QuizV2["questions"][number]["options"],
+  next: QuizV2["questions"][number]["options"]
+) {
+  const previousMap = new Map(previous.map((option) => [option.id, option.text]));
+  const nextMap = new Map(next.map((option) => [option.id, option.text]));
+  const ids = new Set([...previousMap.keys(), ...nextMap.keys()]);
+  let changed = 0;
+
+  for (const id of ids) {
+    if ((previousMap.get(id) ?? null) !== (nextMap.get(id) ?? null)) {
+      changed += 1;
+    }
+  }
+
+  return changed;
+}
+
+function buildQuizContentChangeSummary(previous: QuizV2 | null, next: QuizV2): QuizContentChangeSummary {
+  const previousQuestions = previous?.questions ?? [];
+  const nextQuestions = next.questions;
+  const previousById = new Map(previousQuestions.map((question) => [question.id, question]));
+  const nextById = new Map(nextQuestions.map((question) => [question.id, question]));
+
+  const addedQuestionIds = nextQuestions
+    .filter((question) => !previousById.has(question.id))
+    .map((question) => question.id);
+  const removedQuestionIds = previousQuestions
+    .filter((question) => !nextById.has(question.id))
+    .map((question) => question.id);
+
+  const changedQuestionIds: string[] = [];
+  let optionTextChangeCount = 0;
+  let correctAnswerChangeCount = 0;
+  let imageChangeCount = 0;
+
+  for (const question of nextQuestions) {
+    const previousQuestion = previousById.get(question.id);
+    if (!previousQuestion) continue;
+
+    const optionsChanged = compareOptions(previousQuestion.options, question.options);
+    const correctChanged =
+      (previousQuestion.correctOptionId ?? null) !== (question.correctOptionId ?? null);
+    const imageChanged = (previousQuestion.image ?? null) !== (question.image ?? null);
+    const promptChanged = previousQuestion.prompt !== question.prompt;
+
+    if (optionsChanged > 0) {
+      optionTextChangeCount += optionsChanged;
+    }
+    if (correctChanged) {
+      correctAnswerChangeCount += 1;
+    }
+    if (imageChanged) {
+      imageChangeCount += 1;
+    }
+
+    if (promptChanged || optionsChanged > 0 || correctChanged || imageChanged) {
+      changedQuestionIds.push(question.id);
+    }
+  }
+
+  return {
+    titleChanged: previous ? previous.title !== next.title : false,
+    questionCountBefore: previousQuestions.length,
+    questionCountAfter: nextQuestions.length,
+    addedQuestionIds,
+    removedQuestionIds,
+    changedQuestionIds,
+    optionTextChangeCount,
+    correctAnswerChangeCount,
+    imageChangeCount,
+  };
 }
 
 async function createLegacyPublishedBaseline(quizId: string): Promise<QuizGovernanceRecord | null> {
@@ -371,8 +400,14 @@ export async function captureQuizVersion(input: {
   await writeQuizVersion(snapshot);
 
   const existing = await getQuizGovernanceRecord(input.quiz.id);
+  const previousVersion =
+    existing?.currentVersionId ? await readQuizVersion(input.quiz.id, existing.currentVersionId) : null;
   const initialState: QuizLifecycleState = existing ? existing.state : "draft";
   const nextState = input.nextState ?? initialState;
+  const changes =
+    input.action === "quiz_create" || input.action === "quiz_update"
+      ? buildQuizContentChangeSummary(previousVersion?.quiz ?? null, input.quiz)
+      : undefined;
 
   const record: QuizGovernanceRecord = existing
     ? normalizeRecord(existing)
@@ -414,6 +449,7 @@ export async function captureQuizVersion(input: {
     toState: nextState,
     versionId,
     note: input.note,
+    changes,
   });
 
   await saveQuizGovernanceRecord(record);
@@ -518,6 +554,8 @@ export async function rollbackQuizVersion(input: {
 }) {
   const record = await requireRecordOrThrow(input.quizId);
   const version = await readQuizVersion(input.quizId, input.versionId);
+  const currentVersion =
+    record.currentVersionId ? await readQuizVersion(input.quizId, record.currentVersionId) : null;
   if (!version) {
     throw new Error("Version not found.");
   }
@@ -547,6 +585,7 @@ export async function rollbackQuizVersion(input: {
     toState: "published",
     versionId: version.versionId,
     note: input.comment,
+    changes: buildQuizContentChangeSummary(currentVersion?.quiz ?? null, version.quiz),
   });
 
   await saveQuizGovernanceRecord(record);
@@ -645,36 +684,11 @@ export async function resolveQuizFlag(input: {
 }
 
 async function listRuntimeQuizIds() {
-  let entries: string[] = [];
-  try {
-    entries = await fs.readdir(QUIZ_ROOT);
-  } catch {
-    return [] as string[];
-  }
-  return entries
-    .filter((entry) => entry.endsWith(".json"))
-    .map((entry) => entry.slice(0, -".json".length));
+  return listQuizIdsFromStore();
 }
 
 export async function listQuizGovernanceRecords() {
-  let entries: string[] = [];
-  try {
-    entries = await fs.readdir(RECORDS_ROOT);
-  } catch {
-    return [] as QuizGovernanceRecord[];
-  }
-
-  const records = await Promise.all(
-    entries
-      .filter((entry) => entry.endsWith(".json"))
-      .map(async (entry) => {
-        const parsed = await readJsonFile<QuizGovernanceRecord>(path.join(RECORDS_ROOT, entry));
-        if (!parsed) return null;
-        return normalizeRecord(parsed);
-      })
-  );
-
-  return records.filter((entry): entry is QuizGovernanceRecord => Boolean(entry));
+  return listGovernanceRecordsFromStore();
 }
 
 async function deriveQuizStats(quizId: string, record: QuizGovernanceRecord | undefined) {
@@ -760,5 +774,5 @@ export async function getQuizLifecycleDetails(quizId: string) {
 }
 
 export async function hasQuizGovernanceRecord(quizId: string) {
-  return pathExists(quizRecordPath(quizId));
+  return hasGovernanceRecordInStore(quizId);
 }

@@ -40,6 +40,16 @@ import { opsLogger } from "../ops/logger";
 import { recordPhaseTransitionLag } from "../ops/metrics";
 import { ensurePlayerIdentity, recordCompletedMatches, syncPlayerDisplayName } from "../identity/service";
 import type { CompletedMatchInput } from "../identity/types";
+import {
+  recordAnalyticsAnswerLatency,
+  recordAnalyticsGameAbandoned,
+  recordAnalyticsGameCompleted,
+  recordAnalyticsGameStarted,
+  recordAnalyticsPhaseTransition,
+  recordAnalyticsQuestionOutcome,
+  recordAnalyticsRoomCreated,
+  recordAnalyticsRoomJoined,
+} from "../ops/analytics";
 
 const DEFAULT_LATE_JOIN_POLICY: LateJoinPolicy = "next_question";
 const DEFAULT_ROOM_PRIVACY: RoomPrivacy = "public";
@@ -309,6 +319,7 @@ function setPhase(
   if (previousPhase !== phase) {
     const transitionLagMs = previousEndsAt ? Math.max(0, now - previousEndsAt) : 0;
     recordPhaseTransitionLag(previousPhase, phase, transitionLagMs, now);
+    recordAnalyticsPhaseTransition(room.code, phase, now);
     logEvent(room, "phase_transition", {
       fromPhase: previousPhase,
       toPhase: phase,
@@ -455,6 +466,17 @@ async function persistCompletedMatches(matches: CompletedMatchInput[] | null | u
   }
 }
 
+function recordGameCompletionAnalytics(room: InternalRoom, completedAllQuestions: boolean, now = Date.now()) {
+  recordAnalyticsGameCompleted(
+    room.code,
+    {
+      quizId: room.game.quiz?.id ?? room.game.selectedQuizId ?? null,
+      completedAllQuestions,
+    },
+    now
+  );
+}
+
 function resetToLobby(room: InternalRoom, keepSelected = true) {
   const previous = room.game;
   const selectedQuizId = keepSelected ? room.game.selectedQuizId : null;
@@ -521,6 +543,7 @@ function scoreQuestion(room: InternalRoom) {
 
   const totalMs = game.questionDurationSec * 1000;
   const questionEndsAt = game.questionEndsAt ?? Date.now();
+  let correctCount = 0;
 
   const nextLastPoints = new Map<string, number>();
   for (const playerId of room.players.keys()) {
@@ -540,6 +563,7 @@ function scoreQuestion(room: InternalRoom) {
     if (isCorrect) {
       const correct = game.correctCounts.get(playerId) ?? 0;
       game.correctCounts.set(playerId, correct + 1);
+      correctCount += 1;
     }
     const remainingMs = questionEndsAt - entry.answeredAt;
     const points = calculatePoints(game.scoringMode, isCorrect, remainingMs, totalMs);
@@ -552,6 +576,16 @@ function scoreQuestion(room: InternalRoom) {
 
   game.lastPoints = nextLastPoints;
   game.scoredQuestionIndex = game.currentQuestionIndex;
+  recordAnalyticsQuestionOutcome(
+    room.code,
+    {
+      quizId: game.quiz?.id ?? game.selectedQuizId ?? null,
+      questionId: question.id,
+      attempts: game.answers.size,
+      correctCount,
+    },
+    Date.now()
+  );
 }
 
 function startCountdown(room: InternalRoom, now = Date.now()) {
@@ -721,6 +755,7 @@ function maybeAdvanceRoom(
         );
         advanceAfterLeaderboard(room, now);
         if (completesQuiz) {
+          recordGameCompletionAnalytics(room, true, now);
           completedMatches = buildCompletedMatches(room, now);
         }
         logEvent(room, "auto_advance", { reason: "leaderboard_timeout" });
@@ -997,6 +1032,7 @@ export async function createRoom(
   await roomStore.setPlayerTokenIndex(token, { playerId: session.playerId, code }, TOKEN_TTL_SECONDS);
   await syncPlayerDisplayName(session.playerId, safeName);
   logEvent(room, "room_created", { playerId: session.playerId });
+  recordAnalyticsRoomCreated(room.code, Date.now());
   return { ok: true, room: toState(room) };
 }
 
@@ -1122,6 +1158,7 @@ export async function joinRoom(
         }
 
         logEvent(room, "player_joined", { playerId: session.playerId, role: resolvedRole });
+        recordAnalyticsRoomJoined(room.code, session.playerId, Date.now());
         return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
       },
       ROOM_TTL_SECONDS
@@ -1158,6 +1195,9 @@ export async function leaveRoom(codeRaw: string, playerId: string) {
         detachPlayer(room, playerId);
 
         if (room.players.size === 0) {
+          if (room.game.phase !== "lobby" && room.game.phase !== "finished") {
+            recordAnalyticsGameAbandoned(room.code, "room_empty", Date.now());
+          }
           logEvent(room, "room_deleted", { reason: "empty" });
           return { value: null, room: null };
         }
@@ -1415,6 +1455,13 @@ export async function startGame(
         }
         resetPerMatchState(room);
         startCountdown(room);
+        recordAnalyticsGameStarted(
+          room.code,
+          {
+            quizId: quiz.id,
+          },
+          Date.now()
+        );
         logEvent(room, "game_started", {
           quizId: quiz.id,
           teamModeEnabled: room.game.teamModeEnabled,
@@ -1488,6 +1535,8 @@ export async function submitAnswer(
         }
 
         room.game.answers.set(playerId, { optionId, answeredAt: now });
+        const questionStartAt = (room.game.questionEndsAt ?? now) - room.game.questionDurationSec * 1000;
+        recordAnalyticsAnswerLatency(room.code, now - questionStartAt, now);
         maybeAutoLock(room, now);
         logEvent(room, "answer_submitted", { playerId });
         return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
@@ -1582,6 +1631,7 @@ export async function reviewJoinRequest(
           targetPlayerId,
           role: resolvedRole,
         });
+        recordAnalyticsRoomJoined(room.code, request.playerId, Date.now());
         return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
       },
       ROOM_TTL_SECONDS
@@ -1704,6 +1754,13 @@ export async function voteRematch(
           }
           resetPerMatchState(room);
           startCountdown(room);
+          recordAnalyticsGameStarted(
+            room.code,
+            {
+              quizId: room.game.quiz?.id ?? room.game.selectedQuizId ?? null,
+            },
+            Date.now()
+          );
           logEvent(room, "rematch_started", {
             votes: room.game.rematchVotes.size,
             requiredVotes,
@@ -1739,6 +1796,9 @@ export async function quickResetGame(codeRaw: string, playerId: string): Promise
         const room = hydrateRoom(persisted);
         if (room.hostId !== playerId) {
           return { value: { ok: false, error: error("FORBIDDEN", "Only the host can reset the room.") } };
+        }
+        if (room.game.phase !== "lobby" && room.game.phase !== "finished") {
+          recordAnalyticsGameAbandoned(room.code, "quick_reset", Date.now());
         }
         resetToLobby(room, true);
         logEvent(room, "game_quick_reset");
@@ -1787,6 +1847,10 @@ export async function advanceGame(codeRaw: string, playerId: string): Promise<Ro
           advanceAfterLeaderboard(room, now);
         }
         if (previousPhase !== "finished" && room.game.phase === "finished") {
+          const completedAllQuestions = Boolean(
+            room.game.quiz && room.game.currentQuestionIndex + 1 >= room.game.quiz.questions.length
+          );
+          recordGameCompletionAnalytics(room, completedAllQuestions, now);
           completedMatches = buildCompletedMatches(room, now);
         }
         logEvent(room, "game_advanced");
@@ -1896,6 +1960,10 @@ export async function endGame(codeRaw: string, playerId: string): Promise<RoomAc
         const now = Date.now();
         setPhase(room, "finished", now, null, "host_end_game");
         room.game.rematchVotes = new Set();
+        const completedAllQuestions = Boolean(
+          room.game.quiz && room.game.currentQuestionIndex + 1 >= room.game.quiz.questions.length
+        );
+        recordGameCompletionAnalytics(room, completedAllQuestions, now);
         completedMatches = buildCompletedMatches(room, now);
         logEvent(room, "game_finished");
         return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
@@ -1979,6 +2047,9 @@ export async function tickRooms(
           completedMatches = advance.completedMatches;
           const { changed, deleteRoom } = advance;
           if (deleteRoom) {
+            if (room.game.phase !== "lobby" && room.game.phase !== "finished") {
+              recordAnalyticsGameAbandoned(room.code, "empty_ttl", now);
+            }
             logEvent(room, "room_deleted", { reason: "empty_ttl" });
             return { value: true, room: null };
           }

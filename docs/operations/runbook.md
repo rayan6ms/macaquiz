@@ -21,9 +21,11 @@ This runbook covers runtime health checks, incident triage, and recovery steps f
 - Redis credentials embedded in `REDIS_URL`
 
 ## Quiz lifecycle governance
-- Governance state is persisted under `data/quiz-governance/`:
-  - records: `data/quiz-governance/records/<quizId>.json`
-  - immutable versions: `data/quiz-governance/versions/<quizId>/<versionId>.json`
+- Governance state is persisted in `data/quizzes.sqlite`:
+  - quiz catalog table
+  - governance record table
+  - immutable governance version table
+- Runtime access uses the stable `better-sqlite3` driver.
 - Lifecycle states:
   - `draft` -> `in_review` -> `published` -> `archived`
   - allowed rollback target: any previous immutable version
@@ -41,6 +43,9 @@ This runbook covers runtime health checks, incident triage, and recovery steps f
   - socket event error rates
   - tick lag and phase transition lag
   - backpressure drop metrics (`metrics.backpressure`)
+  - product analytics aggregates (`analytics.*`)
+  - SLO objective health (`slo.*`)
+  - node drain state (`drain.*`)
   - store backend / Redis connection status
 
 Example:
@@ -48,6 +53,19 @@ Example:
 curl -sS \
   -H "Authorization: Bearer $OPS_ADMIN_TOKEN" \
   https://<host>/api/debug/status
+```
+
+Node drain endpoint:
+- `GET /api/debug/drain` (read state)
+- `PATCH /api/debug/drain` (admin role required, enable/disable drain)
+
+Example:
+```bash
+curl -sS -X PATCH \
+  -H "Authorization: Bearer $ADMIN_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled":true,"reason":"deploy","graceMs":30000}' \
+  https://<host>/api/debug/drain
 ```
 
 ## Alerting baseline
@@ -71,6 +89,11 @@ Suggested initial thresholds:
 - phase transition lag p95 > 500ms for 5 minutes
 - backpressure drops window > 200/minute, or `tick_overload_room` growth for 5+ minutes
 
+SLO gate command:
+```bash
+OPS_ADMIN_TOKEN=<token> npm run slo:check
+```
+
 ## Incident triage
 1. Confirm deployment + build metadata from `/api/debug/status`.
 2. Validate Redis connectivity and latency.
@@ -84,11 +107,19 @@ Suggested initial thresholds:
 6. Run load/perf gate against staging-equivalent topology:
    - `SOCKET_URL=<target> LOAD_PROFILE=all LOAD_REPORT_PATH=/tmp/load-report.json npm run load:rooms`
    - `PERF_REPORT_PATH=/tmp/load-report.json npm run perf:gate`
+7. Run targeted resilience checks:
+   - `OPS_ADMIN_TOKEN=<token> CANARY_BASE_URL=<target> npm run canary:check`
+   - `OPS_ADMIN_TOKEN=<token> CHAOS_BASE_URL=<target> npm run chaos:run`
 
 ## Recovery actions
 - Recycle unhealthy app instances if websocket event loops stall.
 - Restore Redis connectivity before scaling app instances.
 - Roll back to previous release if error rates stay elevated after config correction.
+- For deploy stabilization, enable node drain before terminating old websocket nodes:
+  1. `PATCH /api/debug/drain` with `{"enabled": true, ...}`
+  2. wait for `drain.activeSockets` to drop to target level
+  3. remove node from service and then terminate process
+  4. disable drain on remaining nodes if accidentally enabled
 - If a bad quiz revision was published:
   1. identify target `quizId` and rollback `versionId` from governance record.
   2. execute `PATCH /api/quiz-builder` with `{ action: \"rollback\", topicId, quizId, versionId }` using admin credentials.
@@ -122,6 +153,17 @@ Suggested initial thresholds:
 - Capture impacted room codes and correlation IDs from logs.
 - Record timeline, trigger, and mitigation in incident notes.
 - Update thresholds or runbook steps if blind spots were discovered.
+- Use `docs/operations/incident-template.md` for final incident write-up.
+
+## Resilience drills
+- Chaos suite:
+  - `OPS_ADMIN_TOKEN=<token> CHAOS_BASE_URL=<target> npm run chaos:run`
+- Soak suite:
+  - `OPS_ADMIN_TOKEN=<token> SOAK_BASE_URL=<target> SOAK_DURATION_MS=1800000 npm run soak:rooms`
+- Recommended cadence:
+  - canary gate before each production promotion
+  - chaos suite weekly in staging
+  - soak suite at least once per release cycle
 
 ## Capacity envelope
 - Starting envelope per websocket node:

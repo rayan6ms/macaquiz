@@ -1,7 +1,5 @@
 import { randomUUID } from "crypto";
-import fs from "fs/promises";
 import http from "http";
-import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { io as ioClient, type Socket } from "socket.io-client";
 import type { NextApiRequest } from "next";
@@ -21,11 +19,12 @@ type ManagedServer = http.Server & {
 };
 
 const TEST_TIMEOUT_MS = 6_000;
+const mutableEnv = process.env as Record<string, string | undefined>;
 
 let server: ManagedServer;
 let baseUrl = "";
 const sockets: Array<Socket<ServerToClientEvents, ClientToServerEvents>> = [];
-const tempQuizFiles: string[] = [];
+const tempQuizIds: string[] = [];
 
 async function clearRooms() {
   const codes = await roomStore.listRoomCodes();
@@ -121,7 +120,12 @@ function emitAck<T>(
 ) {
   return new Promise<T>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error(`${event} ack timeout`)), timeoutMs);
-    socket.emit(event as never, payload as never, (ack: T) => {
+    const emit = socket.emit.bind(socket) as unknown as (
+      emittedEvent: string,
+      emittedPayload: unknown,
+      ack: (value: T) => void
+    ) => void;
+    emit(event, payload, (ack: T) => {
       clearTimeout(timeout);
       resolve(ack);
     });
@@ -162,39 +166,31 @@ async function auth(socket: Socket<ServerToClientEvents, ClientToServerEvents>) 
 
 async function createSingleQuestionQuizFixture() {
   const quizId = `it-${randomUUID()}`;
-  const quizPath = path.join(process.cwd(), "data", "quizzes", `${quizId}.json`);
-  await fs.writeFile(
-    quizPath,
-    JSON.stringify(
+  const { writeQuizToStore } = await import("../../src/lib/quizzes/store");
+  await writeQuizToStore({
+    id: quizId,
+    title: "Integration Quiz",
+    version: 2,
+    questions: [
       {
-        id: quizId,
-        title: "Integration Quiz",
-        version: 2,
-        questions: [
-          {
-            id: "q1",
-            prompt: "Pergunta de teste",
-            options: [
-              { id: "A", text: "A" },
-              { id: "B", text: "B" },
-            ],
-            correctOptionId: "A",
-            image: null,
-          },
+        id: "q1",
+        prompt: "Pergunta de teste",
+        options: [
+          { id: "A", text: "A" },
+          { id: "B", text: "B" },
         ],
+        correctOptionId: "A",
+        image: null,
       },
-      null,
-      2
-    ),
-    "utf8"
-  );
-  tempQuizFiles.push(quizPath);
+    ],
+  });
+  tempQuizIds.push(quizId);
   await forceRefreshQuizCache();
   return quizId;
 }
 
 beforeEach(async () => {
-  process.env.NODE_ENV = "development";
+  mutableEnv.NODE_ENV = "development";
   process.env.DISABLE_SOCKET_TICKER = "1";
   process.env.ROOM_JOIN_FAILURE_WINDOW_MS = "60000";
   process.env.ROOM_JOIN_LOCK_THRESHOLD = "3";
@@ -209,8 +205,9 @@ afterEach(async () => {
   await stopServer();
   await clearRooms();
   await resetIdentityStoreForTests();
-  for (const quizFile of tempQuizFiles.splice(0)) {
-    await fs.rm(quizFile, { force: true });
+  const { deleteQuizFromStore } = await import("../../src/lib/quizzes/store");
+  for (const quizId of tempQuizIds.splice(0)) {
+    await deleteQuizFromStore(quizId);
   }
   delete process.env.DISABLE_SOCKET_TICKER;
   delete process.env.ROOM_JOIN_FAILURE_WINDOW_MS;

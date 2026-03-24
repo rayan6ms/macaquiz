@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { isSlug, slugify } from "../../lib/slug";
 import { opsLogger } from "../../../lib/ops/logger";
 import {
+  authorizeAdminSessionMutation,
   authorizeAdminRequest,
   type AdminCapability,
   type AdminIdentity,
@@ -24,6 +25,12 @@ import {
   transitionQuizLifecycle,
   type QuizLifecycleState,
 } from "../../../lib/quizzes/governance";
+import {
+  listQuizzesFromStore,
+  quizExistsInStore,
+  readQuizFromStore,
+  writeQuizToStore,
+} from "../../../lib/quizzes/store";
 import type { QuizOption, QuizQuestion, QuizV2 } from "../../../lib/quizzes/types";
 import { validateQuiz } from "../../../lib/quizzes/validate";
 
@@ -70,7 +77,6 @@ type LifecycleAction =
   | "flag"
   | "resolve_flag";
 
-const DATA_ROOT = path.join(process.cwd(), "data", "quizzes");
 const IMAGE_ROOT = path.join(process.cwd(), "public", "images", "quizzes");
 const PUBLIC_ROOT = path.join(process.cwd(), "public");
 
@@ -163,6 +169,23 @@ async function guardAdminRequest(
     });
     const code = auth.status === 403 ? "FORBIDDEN" : "NOT_AUTHORIZED";
     return { ok: false, response: typedError(auth.status, code, auth.message) };
+  }
+
+  if (withMutationRateLimit) {
+    const origin = authorizeAdminSessionMutation(req, auth.identity);
+    if (!origin.ok) {
+      opsLogger.warn("admin_quiz_mutation_rejected", {
+        ...audit,
+        reason: "invalid_origin",
+        capability,
+        actor: auth.identity.actor,
+        role: auth.identity.role,
+      });
+      return {
+        ok: false,
+        response: typedError(origin.status, "INVALID_ORIGIN", origin.message),
+      };
+    }
   }
 
   if (withMutationRateLimit) {
@@ -294,29 +317,6 @@ async function pathExists(filePath: string) {
   } catch {
     return false;
   }
-}
-
-async function readCanonicalQuiz(filePath: string): Promise<QuizV2 | null> {
-  let raw: string;
-  try {
-    raw = await fs.readFile(filePath, "utf8");
-  } catch {
-    return null;
-  }
-
-  let parsed: QuizV2;
-  try {
-    parsed = JSON.parse(raw) as QuizV2;
-  } catch {
-    return null;
-  }
-
-  const validation = validateQuiz(parsed);
-  if (!validation.ok) {
-    return null;
-  }
-
-  return parsed;
 }
 
 function toBuilderQuiz(quiz: QuizV2): BuilderQuiz {
@@ -453,23 +453,17 @@ function quizPathCandidates(topicId: string, localQuizId: string) {
   const canonical = toCanonicalQuizId(topicId, localQuizId);
   const prefixed = `${topicId}-${localQuizId}`;
   const raw = localQuizId;
-  return Array.from(new Set([canonical, prefixed, raw])).map((quizId) => ({
-    quizId,
-    filePath: path.join(DATA_ROOT, `${quizId}.json`),
-  }));
+  return Array.from(new Set([canonical, prefixed, raw]));
 }
 
 async function findQuizByTopicAndLocalId(topicId: string, localQuizId: string) {
   for (const candidate of quizPathCandidates(topicId, localQuizId)) {
-    if (await pathExists(candidate.filePath)) {
-      const quiz = await readCanonicalQuiz(candidate.filePath);
-      if (!quiz) return null;
-      return {
-        canonicalQuizId: candidate.quizId,
-        filePath: candidate.filePath,
-        quiz,
-      };
-    }
+    const quiz = await readQuizFromStore(candidate);
+    if (!quiz) continue;
+    return {
+      canonicalQuizId: candidate,
+      quiz,
+    };
   }
 
   return null;
@@ -488,25 +482,15 @@ function parseLifecycleState(rawState: string | null): QuizLifecycleState | null
 }
 
 async function readTopics(stateFilter?: QuizLifecycleState): Promise<TopicSummary[]> {
-  let entries: string[] = [];
-  try {
-    entries = await fs.readdir(DATA_ROOT);
-  } catch {
-    return [];
-  }
-
   const lifecycleSummaries = await listQuizLifecycleSummaries();
   const lifecycleByQuizId = new Map(
     lifecycleSummaries.map((summary) => [summary.quizId, summary])
   );
 
-  const quizFiles = entries.filter((entry) => entry.endsWith(".json")).sort();
   const topicsMap = new Map<string, TopicSummary>();
+  const quizzes = await listQuizzesFromStore();
 
-  for (const quizFile of quizFiles) {
-    const quizPath = path.join(DATA_ROOT, quizFile);
-    const quiz = await readCanonicalQuiz(quizPath);
-    if (!quiz) continue;
+  for (const quiz of quizzes) {
 
     const { topicId, localQuizId } = deriveTopicAndLocalQuizId(quiz.id);
 
@@ -710,8 +694,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const quizPath = path.join(DATA_ROOT, `${normalized.canonicalQuizId}.json`);
-  if (await pathExists(quizPath)) {
+  if (await quizExistsInStore(normalized.canonicalQuizId)) {
     return NextResponse.json(
       { error: "Já existe um quiz com este nome." },
       { status: 409 }
@@ -749,8 +732,7 @@ export async function POST(req: Request) {
     );
   }
 
-  await fs.mkdir(DATA_ROOT, { recursive: true });
-  await fs.writeFile(quizPath, `${JSON.stringify(quizWithCanonicalImages, null, 2)}\n`);
+  await writeQuizToStore(quizWithCanonicalImages);
 
   if (imageUploadResult.files.size > 0) {
     const imageDir = path.join(IMAGE_ROOT, normalized.canonicalQuizId);
@@ -884,7 +866,7 @@ export async function PUT(req: Request) {
       : previousLifecycle.state
     : "published";
 
-  await fs.writeFile(loaded.filePath, `${JSON.stringify(output, null, 2)}\n`);
+  await writeQuizToStore(output);
 
   const captured = await captureQuizVersion({
     quiz: output,

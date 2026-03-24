@@ -3,45 +3,36 @@ import fs from "fs/promises";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const canonicalRoot = path.join(process.cwd(), "data", "quizzes");
-const governanceRoot = path.join(process.cwd(), "data", "quiz-governance");
 const legacyRoot = path.join(process.cwd(), "src", "app", "lib", "data", "games");
 
 const createdFiles: string[] = [];
 const createdDirs: string[] = [];
+const createdQuizIds: string[] = [];
 
 const originalQuizCacheCheckInterval = process.env.QUIZ_CACHE_CHECK_INTERVAL_MS;
 const originalAdminToken = process.env.QUIZ_BUILDER_ADMIN_TOKEN;
 const originalDebugToken = process.env.DEBUG_ADMIN_TOKEN;
 
 async function writeCanonicalQuiz(quizId: string, title = "Canonical Test Quiz") {
-  const quizPath = path.join(canonicalRoot, `${quizId}.json`);
-  await fs.writeFile(
-    quizPath,
-    JSON.stringify(
+  const { writeQuizToStore } = await import("../../src/lib/quizzes/store");
+  await writeQuizToStore({
+    id: quizId,
+    title,
+    version: 2,
+    questions: [
       {
-        id: quizId,
-        title,
-        version: 2,
-        questions: [
-          {
-            id: "q1",
-            prompt: "Pergunta de teste",
-            options: [
-              { id: "A", text: "A" },
-              { id: "B", text: "B" },
-            ],
-            correctOptionId: "A",
-            image: null,
-          },
+        id: "q1",
+        prompt: "Pergunta de teste",
+        options: [
+          { id: "A", text: "A" },
+          { id: "B", text: "B" },
         ],
+        correctOptionId: "A",
+        image: null,
       },
-      null,
-      2
-    ),
-    "utf8"
-  );
-  createdFiles.push(quizPath);
+    ],
+  });
+  createdQuizIds.push(quizId);
 }
 
 async function writeLegacyQuiz(topicId: string, localQuizId: string) {
@@ -80,6 +71,11 @@ async function writeLegacyQuiz(topicId: string, localQuizId: string) {
 afterEach(async () => {
   for (const filePath of createdFiles.splice(0)) {
     await fs.rm(filePath, { force: true });
+  }
+
+  const { purgeQuizDomainFromStore } = await import("../../src/lib/quizzes/store");
+  for (const quizId of createdQuizIds.splice(0)) {
+    await purgeQuizDomainFromStore(quizId);
   }
 
   // Remove temp directories after files are deleted.
@@ -216,12 +212,10 @@ describe("quiz content source unification", () => {
     expect(postPayload.quizId).toBe(canonicalQuizId);
     expect(postPayload.lifecycle?.state).toBe("draft");
 
-    const canonicalPath = path.join(canonicalRoot, `${canonicalQuizId}.json`);
-    createdFiles.push(canonicalPath);
-    createdFiles.push(path.join(governanceRoot, "records", `${canonicalQuizId}.json`));
-    createdDirs.push(path.join(governanceRoot, "versions", canonicalQuizId));
+    createdQuizIds.push(canonicalQuizId);
 
-    const persisted = JSON.parse(await fs.readFile(canonicalPath, "utf8")) as {
+    const { readQuizFromStore } = await import("../../src/lib/quizzes/store");
+    const persisted = (await readQuizFromStore(canonicalQuizId)) as {
       id: string;
       version: number;
       questions: Array<{ prompt: string; correctOptionId: string; image: string }>;

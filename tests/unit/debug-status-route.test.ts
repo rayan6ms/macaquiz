@@ -51,6 +51,10 @@ describe("debug status endpoint", () => {
     expect(payload.activeRooms).toBe(1);
     expect(payload.totalPlayers).toBe(1);
     expect(payload.metrics).toBeTruthy();
+    expect(payload.analytics).toBeTruthy();
+    expect(payload.slo).toBeTruthy();
+    expect(payload.drain).toBeTruthy();
+    expect(payload.drain.mode).toBe("idle");
     expect(payload.metrics.reconnects).toBeTruthy();
     expect(Array.isArray(payload.metrics.socketEvents.byEvent)).toBe(true);
   });

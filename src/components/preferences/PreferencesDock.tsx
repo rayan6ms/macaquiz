@@ -13,6 +13,8 @@ export default function PreferencesDock() {
     setMotionPreference,
     audioEnabled,
     setAudioEnabled,
+    clickAudioEnabled,
+    setClickAudioEnabled,
   } = useUiPreferences();
 
   return (
@@ -69,6 +71,18 @@ export default function PreferencesDock() {
                 aria-pressed={audioEnabled}
               >
                 {audioEnabled ? t("preferences.audio.on") : t("preferences.audio.off")}
+              </button>
+            </label>
+
+            <label className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900">
+              <span className="font-medium">{t("preferences.clickAudio")}</span>
+              <button
+                type="button"
+                onClick={() => setClickAudioEnabled(!clickAudioEnabled)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold"
+                aria-pressed={clickAudioEnabled}
+              >
+                {clickAudioEnabled ? t("preferences.audio.on") : t("preferences.audio.off")}
               </button>
             </label>
           </div>

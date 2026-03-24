@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   authenticateMachineToken,
+  authorizeAdminOrigin,
   buildAdminSessionCookie,
   clearAdminSessionCookie,
   createAdminSession,
@@ -45,6 +46,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const origin = authorizeAdminOrigin(req);
+  if (!origin.ok) {
+    return NextResponse.json(
+      { ok: false, code: "INVALID_ORIGIN", error: origin.message },
+      { status: origin.status }
+    );
+  }
+
   let body: { token?: unknown };
   try {
     body = (await req.json()) as { token?: unknown };
@@ -104,7 +113,15 @@ export async function POST(req: NextRequest) {
   return response;
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  const origin = authorizeAdminOrigin(req);
+  if (!origin.ok) {
+    return NextResponse.json(
+      { ok: false, code: "INVALID_ORIGIN", error: origin.message },
+      { status: origin.status }
+    );
+  }
+
   const response = NextResponse.json({ ok: true });
   response.headers.append("Set-Cookie", clearAdminSessionCookie());
   return response;

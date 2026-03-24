@@ -20,6 +20,7 @@ Files:
 Behavior:
 - Supported locales: `en`, `pt`
 - Stored key: `mq_locale` (localStorage)
+- Mirrored cookie: `mq_locale` (used for SSR-safe initial locale)
 - Runtime translation function: `t(key, vars?)`
 - Missing key fallback order: current locale -> `en` -> key name
 - `html[lang]` is updated dynamically (`en-US` or `pt-BR`)
