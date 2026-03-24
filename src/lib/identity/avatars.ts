@@ -14,77 +14,65 @@ export const PLAYER_AVATAR_OPTIONS: Array<{
   id: PlayerAvatar;
   label: string;
   description: string;
+  imagePath: string;
   palette: {
     shell: string;
-    face: string;
-    wing: string;
-    beak: string;
-    eye: string;
+    glow: string;
     ring: string;
   };
 }> = [
   {
     id: "macaw-red",
-    label: "Scarlet",
-    description: "Warm reds with a bright golden beak.",
+    label: "Golden Curl",
+    description: "A classic banana arc with a warm ripe glow.",
+    imagePath: "/avatars/banana-golden-curl.svg",
     palette: {
-      shell: "#fff1f2",
-      face: "#fecdd3",
-      wing: "#ef4444",
-      beak: "#f59e0b",
-      eye: "#1f2937",
-      ring: "#fb7185",
+      shell: "#fff8db",
+      glow: "#fde68a",
+      ring: "#f59e0b",
     },
   },
   {
     id: "macaw-blue",
-    label: "Azure",
-    description: "Ocean blues with a cool silver face.",
+    label: "Split Pop",
+    description: "A cool-toned split banana with a crisp studio finish.",
+    imagePath: "/avatars/banana-split-pop.svg",
     palette: {
-      shell: "#eff6ff",
-      face: "#bfdbfe",
-      wing: "#2563eb",
-      beak: "#fbbf24",
-      eye: "#0f172a",
+      shell: "#eef6ff",
+      glow: "#bfdbfe",
       ring: "#60a5fa",
     },
   },
   {
     id: "macaw-gold",
-    label: "Sunburst",
-    description: "Golden plumage with a coral accent.",
+    label: "Crown Bunch",
+    description: "A stacked bunch that reads like a tiny winner's crown.",
+    imagePath: "/avatars/banana-crown-bunch.svg",
     palette: {
-      shell: "#fffbeb",
-      face: "#fde68a",
-      wing: "#f59e0b",
-      beak: "#fb7185",
-      eye: "#1f2937",
-      ring: "#fbbf24",
+      shell: "#fff7ed",
+      glow: "#fdba74",
+      ring: "#f59e0b",
     },
   },
   {
     id: "macaw-green",
-    label: "Canopy",
-    description: "Tropical greens with a mint face.",
+    label: "Plantain",
+    description: "A greener plantain silhouette with a sharper tropical edge.",
+    imagePath: "/avatars/banana-plantain.svg",
     palette: {
-      shell: "#ecfdf5",
-      face: "#a7f3d0",
-      wing: "#10b981",
-      beak: "#f59e0b",
-      eye: "#0f172a",
+      shell: "#effdf3",
+      glow: "#bbf7d0",
       ring: "#34d399",
     },
   },
   {
     id: "macaw-night",
-    label: "Midnight",
-    description: "Deep indigo tones with a moonlit face.",
+    label: "Moon Dip",
+    description: "A banana with a dark dipped tip for the late-night table.",
+    imagePath: "/avatars/banana-moon-dip.svg",
     palette: {
       shell: "#eef2ff",
-      face: "#c7d2fe",
-      wing: "#312e81",
-      beak: "#f59e0b",
-      eye: "#020617",
+      glow: "#c7d2fe",
       ring: "#818cf8",
     },
   },

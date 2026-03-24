@@ -103,14 +103,13 @@ test.describe("browser release gates", () => {
     await page.getByPlaceholder("How you appear in the game").fill("Browser Riley");
     await page.getByRole("button", { name: "Create account" }).click();
 
-    await expect(page.getByText("Account created.")).toBeVisible();
-    await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
-
-    await page.getByRole("link", { name: "Open profile" }).click();
-    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page).toHaveURL(/\/profile\?welcome=account-created$/);
+    await expect(
+      page.getByText("Account created. Finish your profile and pick an avatar.")
+    ).toBeVisible();
 
     await page.getByLabel("Display name").fill("Browser Sky");
-    await page.getByLabel("Avatar").selectOption("macaw-green");
+    await page.getByRole("radio", { name: "macaw-green" }).click();
     await page.getByLabel("Language").selectOption("pt-BR");
     await page.getByRole("button", { name: "Save profile" }).click();
 
@@ -119,7 +118,10 @@ test.describe("browser release gates", () => {
     await page.reload();
 
     await expect(page.getByLabel("Display name")).toHaveValue("Browser Sky");
-    await expect(page.getByLabel("Avatar")).toHaveValue("macaw-green");
+    await expect(page.getByRole("radio", { name: "macaw-green" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
     await expect(page.getByLabel("Language")).toHaveValue("pt-BR");
     await expect(page.locator("html")).toHaveAttribute("lang", /pt-BR|pt/);
   });

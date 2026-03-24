@@ -95,7 +95,7 @@ describe("ProfilePage", () => {
     renderWithProviders(<ProfilePage />);
 
     expect(await screen.findByDisplayValue("Sky")).toBeInTheDocument();
-    expect(screen.getAllByText("Azure")).toHaveLength(2);
+    expect(screen.getAllByText("Split Pop")).toHaveLength(2);
     expect(screen.getByText("Identity type: authenticated")).toBeInTheDocument();
     expect(screen.getByText("Animals")).toBeInTheDocument();
     const row = screen.getByRole("row", { name: /Animals/ });
@@ -167,7 +167,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText("Profile updated.")).toBeInTheDocument();
     expect(socketState.setStoredNickname).toHaveBeenCalledWith("Riley");
     expect(screen.getByDisplayValue("Riley")).toBeInTheDocument();
-    expect(screen.getAllByText("Canopy")).toHaveLength(2);
+    expect(screen.getAllByText("Plantain")).toHaveLength(2);
     await waitFor(() => {
       expect(document.documentElement.lang).toBe("pt-BR");
     });
