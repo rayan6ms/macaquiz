@@ -1,8 +1,12 @@
 import fs from "fs";
 import fsp from "fs/promises";
 import path from "path";
-import { createRequire } from "module";
 import type { QuizGovernanceRecord, QuizVersionSnapshot } from "./governance";
+import {
+  getSqliteDriver,
+  getSqliteDriverError,
+  type SqliteDatabase,
+} from "../sqlite/driver";
 import type { QuizV2 } from "./types";
 import { validateQuiz } from "./validate";
 
@@ -85,7 +89,6 @@ export const QUIZ_DB_PATH = (() => {
   return path.join(/* turbopackIgnore: true */ process.cwd(), "data", defaultFileName);
 })();
 
-const require = createRequire(import.meta.url);
 const LEGACY_QUIZ_ROOT = path.join(
   /* turbopackIgnore: true */ process.cwd(),
   "src",
@@ -99,9 +102,10 @@ const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 const LEGACY_IMAGE_PREFIX = "/images/games/";
 const CANONICAL_IMAGE_PREFIX = "/images/quizzes/";
 
-let database: import("better-sqlite3").Database | null = null;
-let databaseFactory: typeof import("better-sqlite3") | null | undefined;
+let database: SqliteDatabase | null = null;
 let databaseFailureLogged = false;
+let sqliteBootstrapReady = false;
+let sqliteBootstrapPromise: Promise<void> | null = null;
 const fallbackState: FallbackState = {
   ready: false,
   loadPromise: null,
@@ -126,22 +130,7 @@ function logDatabaseFailureOnce(error: unknown) {
   if (databaseFailureLogged) return;
   databaseFailureLogged = true;
   const message = error instanceof Error ? error.message : String(error);
-  console.warn(
-    `[quiz-store] better-sqlite3 unavailable, using bundled quiz fallback. ${message}`
-  );
-}
-
-function getDatabaseFactory() {
-  if (databaseFactory !== undefined) return databaseFactory;
-
-  try {
-    databaseFactory = require("better-sqlite3") as typeof import("better-sqlite3");
-  } catch (error) {
-    databaseFactory = null;
-    logDatabaseFailureOnce(error);
-  }
-
-  return databaseFactory;
+  console.warn(`[quiz-store] SQLite driver unavailable, using bundled quiz fallback. ${message}`);
 }
 
 function parseJsonPayload<T>(payload: string): T | null {
@@ -155,12 +144,15 @@ function parseJsonPayload<T>(payload: string): T | null {
 function getDatabase() {
   if (database) return database;
 
-  const Database = getDatabaseFactory();
-  if (!Database) return null;
+  const driver = getSqliteDriver();
+  if (!driver) {
+    logDatabaseFailureOnce(getSqliteDriverError());
+    return null;
+  }
 
   try {
     fs.mkdirSync(path.dirname(QUIZ_DB_PATH), { recursive: true });
-    const db = new Database(QUIZ_DB_PATH);
+    const db = driver.open(QUIZ_DB_PATH);
     db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
@@ -217,10 +209,44 @@ function getDatabase() {
     database = db;
     return db;
   } catch (error) {
-    databaseFactory = null;
     logDatabaseFailureOnce(error);
     return null;
   }
+}
+
+async function ensureSqliteBootstrapReady() {
+  const db = getDatabase();
+  if (!db || sqliteBootstrapReady) return;
+
+  if (!sqliteBootstrapPromise) {
+    sqliteBootstrapPromise = (async () => {
+      const row = db
+        .prepare("SELECT COUNT(*) AS quiz_count FROM quizzes")
+        .get() as { quiz_count?: number } | undefined;
+      if ((row?.quiz_count ?? 0) > 0) {
+        sqliteBootstrapReady = true;
+        return;
+      }
+
+      const bundled = await loadBundledQuizRecords();
+      for (const record of bundled.values()) {
+        upsertQuizRecord(record.quiz, {
+          origin: record.origin,
+          updatedAt: record.updatedAt,
+        });
+      }
+
+      if (bundled.size > 0) {
+        console.info(`[quiz-store] Bootstrapped ${bundled.size} quizzes into SQLite.`);
+      }
+
+      sqliteBootstrapReady = true;
+    })().finally(() => {
+      sqliteBootstrapPromise = null;
+    });
+  }
+
+  await sqliteBootstrapPromise;
 }
 
 async function pathExists(targetPath: string) {
@@ -556,6 +582,7 @@ export async function writeQuizToStore(
 ) {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     upsertQuizRecord(quiz, options);
     return;
   }
@@ -578,6 +605,7 @@ export async function writeQuizToStore(
 export async function readQuizFromStore(id: string): Promise<QuizV2 | null> {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     const row = db
       .prepare("SELECT id, payload FROM quizzes WHERE id = ?")
       .get(id) as QuizRow | undefined;
@@ -592,6 +620,7 @@ export async function readQuizFromStore(id: string): Promise<QuizV2 | null> {
 export async function quizExistsInStore(id: string) {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     const row = db
       .prepare("SELECT 1 AS present FROM quizzes WHERE id = ?")
       .get(id) as { present: number } | undefined;
@@ -605,6 +634,7 @@ export async function quizExistsInStore(id: string) {
 export async function deleteQuizFromStore(id: string) {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     db.prepare("DELETE FROM quizzes WHERE id = ?").run(id);
     return;
   }
@@ -616,6 +646,7 @@ export async function deleteQuizFromStore(id: string) {
 export async function listQuizIdsFromStore() {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     return (db
       .prepare("SELECT id FROM quizzes ORDER BY title COLLATE NOCASE ASC, id COLLATE NOCASE ASC")
       .all() as Array<{ id: string }>)
@@ -629,6 +660,7 @@ export async function listQuizIdsFromStore() {
 export async function listQuizManifestEntries(): Promise<QuizStoreManifestEntry[]> {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     return (db
       .prepare(
         `
@@ -669,6 +701,7 @@ export async function listQuizManifestEntries(): Promise<QuizStoreManifestEntry[
 export async function listQuizzesFromStore(): Promise<QuizV2[]> {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     const rows = db.prepare("SELECT id, payload FROM quizzes").all() as QuizRow[];
 
     return rows
@@ -684,6 +717,7 @@ export async function listQuizzesFromStore(): Promise<QuizV2[]> {
 export async function writeGovernanceRecordToStore(record: QuizGovernanceRecord) {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     db
       .prepare(
         `
@@ -726,6 +760,7 @@ export async function readGovernanceRecordFromStore(
 ): Promise<QuizGovernanceRecord | null> {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     const row = db
       .prepare("SELECT payload FROM quiz_governance_records WHERE quiz_id = ?")
       .get(quizId) as GovernanceRecordRow | undefined;
@@ -740,6 +775,7 @@ export async function readGovernanceRecordFromStore(
 export async function listGovernanceRecordsFromStore(): Promise<QuizGovernanceRecord[]> {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     const rows = db
       .prepare("SELECT payload FROM quiz_governance_records")
       .all() as GovernanceRecordRow[];
@@ -757,6 +793,7 @@ export async function listGovernanceRecordsFromStore(): Promise<QuizGovernanceRe
 export async function hasGovernanceRecordInStore(quizId: string) {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     const row = db
       .prepare("SELECT 1 AS present FROM quiz_governance_records WHERE quiz_id = ?")
       .get(quizId) as { present: number } | undefined;
@@ -770,6 +807,7 @@ export async function hasGovernanceRecordInStore(quizId: string) {
 export async function writeGovernanceVersionToStore(snapshot: QuizVersionSnapshot) {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     db
       .prepare(
         `
@@ -802,6 +840,7 @@ export async function readGovernanceVersionFromStore(
 ): Promise<QuizVersionSnapshot | null> {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     const row = db
       .prepare(
         "SELECT payload FROM quiz_governance_versions WHERE quiz_id = ? AND version_id = ?"
@@ -818,6 +857,7 @@ export async function readGovernanceVersionFromStore(
 export async function deleteGovernanceDataFromStore(quizId: string) {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     db.prepare("DELETE FROM quiz_governance_versions WHERE quiz_id = ?").run(quizId);
     db.prepare("DELETE FROM quiz_governance_records WHERE quiz_id = ?").run(quizId);
     return;
@@ -896,6 +936,7 @@ export function recordQuizCompletionInStore(quizId: string, completedAt: string)
 export async function listQuizUsageStatsFromStore(): Promise<QuizUsageStatsEntry[]> {
   const db = getDatabase();
   if (db) {
+    await ensureSqliteBootstrapReady();
     return (db
       .prepare(
         `

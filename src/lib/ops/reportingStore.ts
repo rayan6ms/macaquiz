@@ -1,7 +1,11 @@
 import fs from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
-import { createRequire } from "module";
+import {
+  getSqliteDriver,
+  getSqliteDriverError,
+  type SqliteDatabase,
+} from "../sqlite/driver";
 
 export type UserReportKind = "feedback" | "issue";
 export type IncidentSource = "server" | "client";
@@ -81,46 +85,32 @@ export const OPS_DB_PATH = (() => {
   return path.join(/* turbopackIgnore: true */ process.cwd(), "data", defaultFileName);
 })();
 
-const require = createRequire(import.meta.url);
 const memoryReports: UserReportRecord[] = [];
 const memoryIncidents: IncidentRecord[] = [];
 
-let database: import("better-sqlite3").Database | null = null;
-let databaseFactory: typeof import("better-sqlite3") | null | undefined;
+let database: SqliteDatabase | null = null;
 let databaseFailureLogged = false;
 
 function logDatabaseFailureOnce(error: unknown) {
   if (databaseFailureLogged) return;
   databaseFailureLogged = true;
   const message = error instanceof Error ? error.message : String(error);
-  console.warn(
-    `[reporting-store] better-sqlite3 unavailable, using in-memory reporting fallback. ${message}`
-  );
-}
-
-function getDatabaseFactory() {
-  if (databaseFactory !== undefined) return databaseFactory;
-
-  try {
-    databaseFactory = require("better-sqlite3") as typeof import("better-sqlite3");
-  } catch (error) {
-    databaseFactory = null;
-    logDatabaseFailureOnce(error);
-  }
-
-  return databaseFactory;
+  console.warn(`[reporting-store] SQLite driver unavailable, using in-memory fallback. ${message}`);
 }
 
 function getDatabase() {
   if (database) return database;
 
-  const Database = getDatabaseFactory();
-  if (!Database) return null;
+  const driver = getSqliteDriver();
+  if (!driver) {
+    logDatabaseFailureOnce(getSqliteDriverError());
+    return null;
+  }
 
   try {
     fs.mkdirSync(path.dirname(OPS_DB_PATH), { recursive: true });
 
-    const db = new Database(OPS_DB_PATH);
+    const db = driver.open(OPS_DB_PATH);
     db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
@@ -156,7 +146,6 @@ function getDatabase() {
     database = db;
     return db;
   } catch (error) {
-    databaseFactory = null;
     logDatabaseFailureOnce(error);
     return null;
   }
