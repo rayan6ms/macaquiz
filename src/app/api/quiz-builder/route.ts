@@ -77,8 +77,13 @@ type LifecycleAction =
   | "flag"
   | "resolve_flag";
 
-const IMAGE_ROOT = path.join(process.cwd(), "public", "images", "quizzes");
-const PUBLIC_ROOT = path.join(process.cwd(), "public");
+const IMAGE_ROOT = path.join(
+  /* turbopackIgnore: true */ process.cwd(),
+  "public",
+  "images",
+  "quizzes"
+);
+const PUBLIC_ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "public");
 
 const QUIZ_TOPIC_MARKER = "-quiz-";
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];

@@ -34,14 +34,14 @@ export const QUIZ_DB_PATH = (() => {
   if (configured) {
     return path.isAbsolute(configured)
       ? configured
-      : path.join(process.cwd(), configured);
+      : path.join(/* turbopackIgnore: true */ process.cwd(), configured);
   }
 
   const isVitestRuntime = process.argv.some((arg) => arg.includes("vitest"));
   const defaultFileName = isVitestRuntime
     ? `quizzes.test-${process.pid}.sqlite`
     : "quizzes.sqlite";
-  return path.join(process.cwd(), "data", defaultFileName);
+  return path.join(/* turbopackIgnore: true */ process.cwd(), "data", defaultFileName);
 })();
 
 let database: Database.Database | null = null;

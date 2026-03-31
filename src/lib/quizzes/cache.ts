@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { opsLogger } from "../ops/logger";
 import type { QuizPreview, QuizSummary, QuizV2 } from "./types";
 import {
   listQuizManifestEntries,
@@ -63,13 +64,13 @@ async function getRedisClient() {
     redisClientPromise = (async () => {
       const client = createClient({ url: redisUrl });
       client.on("error", (err) => {
-        console.error("[quiz-cache] redis client error", err);
+        opsLogger.error("quiz_cache_redis_error", { error: err });
       });
       await client.connect();
       return client;
     })().catch((err) => {
       redisDisabled = true;
-      console.error("[quiz-cache] failed to connect redis", err);
+      opsLogger.error("quiz_cache_redis_connect_failed", { error: err });
       return null;
     });
   }

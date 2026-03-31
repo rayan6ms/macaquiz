@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { opsLogger } from "../ops/logger";
 import type {
   IdentitySession,
   MatchSummary,
@@ -144,7 +145,7 @@ async function getRedisClient(url: string): Promise<RedisClient> {
     redisClientPromise = (async () => {
       const client = createClient({ url });
       client.on("error", (err) => {
-        console.error("[identity] redis client error", err);
+        opsLogger.error("identity_redis_error", { error: err });
       });
       await client.connect();
       return client;

@@ -1,3 +1,5 @@
+import { recordIncident } from "./reportingStore";
+
 const REDACTED = "[redacted]";
 const REDACT_KEYS = [
   "authorization",
@@ -81,17 +83,39 @@ function shouldLog(level: LogLevel) {
 export function logStructured(level: LogLevel, event: string, context?: Record<string, unknown>) {
   if (!shouldLog(level)) return;
   const sanitizedContext = sanitize(context ?? {});
+  const sanitizedRecord =
+    typeof sanitizedContext === "object" && sanitizedContext !== null
+      ? (sanitizedContext as Record<string, unknown>)
+      : { context: sanitizedContext };
   const payload = {
     ts: new Date().toISOString(),
     level,
     event,
-    ...(typeof sanitizedContext === "object" && sanitizedContext !== null
-      ? sanitizedContext
-      : { context: sanitizedContext }),
+    ...sanitizedRecord,
   };
 
   const line = JSON.stringify(payload);
   if (level === "error") {
+    try {
+      const incidentMessage =
+        typeof sanitizedRecord.message === "string"
+          ? sanitizedRecord.message
+          : typeof sanitizedRecord.error === "object" &&
+              sanitizedRecord.error &&
+              "message" in sanitizedRecord.error &&
+              typeof sanitizedRecord.error.message === "string"
+            ? sanitizedRecord.error.message
+            : event;
+
+      recordIncident({
+        source: "server",
+        event,
+        message: incidentMessage,
+        context: sanitizedRecord,
+      });
+    } catch {
+    }
+
     console.error(line);
     return;
   }

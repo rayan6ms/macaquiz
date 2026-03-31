@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { opsLogger } from "../../ops/logger";
 import type { PersistedRoom } from "../serialize";
 import { safeJsonParse } from "../serialize";
 import { LOCK_RETRY_COUNT, ROOM_TTL_SECONDS, TOKEN_TTL_SECONDS } from "../config";
@@ -68,7 +69,7 @@ async function getClient(url: string): Promise<RedisClient> {
     clientPromise = (async () => {
       const client = createClient({ url });
       client.on("error", (err) => {
-        console.error("[redis] client error", err);
+        opsLogger.error("room_store_redis_error", { error: err });
       });
       await client.connect();
       return client;
