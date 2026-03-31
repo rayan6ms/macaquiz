@@ -15,9 +15,37 @@ const fraunces = Fraunces({
   subsets: ["latin"],
 });
 
+const DEFAULT_SITE_URL = "https://macaquiz.com";
+
+function resolveSiteUrl() {
+  const configuredUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? DEFAULT_SITE_URL).trim();
+
+  try {
+    return new URL(configuredUrl);
+  } catch {
+    return new URL(DEFAULT_SITE_URL);
+  }
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveSiteUrl(),
   title: "Macaquiz",
   description: "Realtime multiplayer quiz game",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "Macaquiz",
+    description: "Realtime multiplayer quiz game",
+    url: "/",
+    siteName: "Macaquiz",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Macaquiz",
+    description: "Realtime multiplayer quiz game",
+  },
 };
 
 export default async function RootLayout({

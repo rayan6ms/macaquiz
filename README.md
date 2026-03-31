@@ -41,6 +41,8 @@ npm run dev -- --port 31001
   - Redis store/adapter URL for room state and multi-instance scaling
   - optional only in local `development` mode (memory fallback)
   - required when `NODE_ENV` is not `development` (startup/runtime throws if missing)
+- `NEXT_PUBLIC_SITE_URL`:
+  - canonical public site URL used by page metadata (default production URL: `https://macaquiz.com`)
 - `ADMIN_MUTATION_RATE_LIMIT`, `ADMIN_MUTATION_RATE_WINDOW_MS`:
   - mutation API rate-limit policy for `/api/quiz-builder` writes
 - `PLAYER_SESSION_TTL_SECONDS`:
