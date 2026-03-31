@@ -34,7 +34,7 @@ import {
   writeQuizToStore,
 } from "../../../lib/quizzes/store";
 import type { QuizOption, QuizQuestion, QuizV2 } from "../../../lib/quizzes/types";
-import { validateQuiz } from "../../../lib/quizzes/validate";
+import { MAX_QUIZ_QUESTIONS, validateQuiz } from "../../../lib/quizzes/validate";
 import { getProductAnalyticsSnapshot } from "../../../lib/ops/analytics";
 
 export const runtime = "nodejs";
@@ -450,6 +450,13 @@ function normalizeIncomingQuiz(
 
   if (!Array.isArray(candidate.questions) || candidate.questions.length === 0) {
     return { ok: false, error: "O JSON precisa de uma lista de perguntas." };
+  }
+
+  if (candidate.questions.length > MAX_QUIZ_QUESTIONS) {
+    return {
+      ok: false,
+      error: `O quiz pode ter no máximo ${MAX_QUIZ_QUESTIONS} perguntas.`,
+    };
   }
 
   const canonicalQuizId = toCanonicalQuizId(topicId, localQuizId);

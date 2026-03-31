@@ -4,6 +4,8 @@ export type QuizValidationResult =
   | { ok: true }
   | { ok: false; errors: string[] };
 
+export const MAX_QUIZ_QUESTIONS = 20;
+
 export function validateQuiz(quiz: QuizV2): QuizValidationResult {
   const errors: string[] = [];
 
@@ -17,6 +19,10 @@ export function validateQuiz(quiz: QuizV2): QuizValidationResult {
 
   if (quiz.version !== 2) {
     errors.push("Quiz version must be 2.");
+  }
+
+  if (quiz.questions.length > MAX_QUIZ_QUESTIONS) {
+    errors.push(`Quiz must have at most ${MAX_QUIZ_QUESTIONS} questions.`);
   }
 
   const questionIds = new Set<string>();

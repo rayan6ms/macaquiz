@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiImage, FiPlus, FiTrash2 } from "react-icons/fi";
 import Button from "../../components/ui/Button";
 import { useI18n } from "../../lib/i18n/provider";
+import { MAX_QUIZ_QUESTIONS } from "../../lib/quizzes/validate";
 import QuestionImage from "../components/QuestionImage";
 import { isSlug, slugify } from "../lib/slug";
 
@@ -119,6 +120,12 @@ const TOPICS_PER_PAGE = 8;
 const QUIZZES_PER_PAGE = 8;
 const OPTION_IDS = ["A", "B", "C", "D", "E", "F"] as const;
 
+function formatTopicTitle(id: string) {
+  return id
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (match) => match.toUpperCase());
+}
+
 function isJpeg(file: File) {
   if (file.type === "image/jpeg") return true;
   const lowered = file.name.toLowerCase();
@@ -205,6 +212,7 @@ export default function StudioPageClient() {
   const [step, setStep] = useState(0);
 
   const [topicDraft, setTopicDraft] = useState("");
+  const [topicSearch, setTopicSearch] = useState("");
   const [selectedTopic, setSelectedTopic] = useState<{ id: string; isNew: boolean } | null>(
     null
   );
@@ -223,10 +231,10 @@ export default function StudioPageClient() {
     "trending"
   );
 
-  const [quizDraft, setQuizDraft] = useState("");
   const [quizTitle, setQuizTitle] = useState("");
   const [quizError, setQuizError] = useState<string | null>(null);
   const [quizData, setQuizData] = useState<ParsedQuiz>(makeBlankQuiz);
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
 
   const [imageFiles, setImageFiles] = useState<Array<File | null>>([null]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([""]);
@@ -252,8 +260,8 @@ export default function StudioPageClient() {
   const topicNameOk = useMemo(() => topicDraft.trim().length > 3, [topicDraft]);
   const topicSlugOk = useMemo(() => isSlug(topicSlug), [topicSlug]);
 
-  const quizSlug = useMemo(() => slugify(quizDraft), [quizDraft]);
-  const quizNameOk = useMemo(() => quizDraft.trim().length > 3, [quizDraft]);
+  const quizSlug = useMemo(() => slugify(quizTitle), [quizTitle]);
+  const quizNameOk = useMemo(() => quizTitle.trim().length > 3, [quizTitle]);
   const quizSlugOk = useMemo(() => isSlug(quizSlug), [quizSlug]);
   const quizDuplicate = useMemo(() => {
     if (!selectedTopic) return false;
@@ -375,11 +383,17 @@ export default function StudioPageClient() {
 
   useEffect(() => {
     setTopicsPage(0);
-  }, [topics.length]);
+  }, [topicSearch, topics.length]);
 
   useEffect(() => {
     setQuizzesPage(0);
   }, [selectedTopic?.id, quizFilter, quizSearch, quizSort]);
+
+  useEffect(() => {
+    setActiveQuestionIndex((prev) =>
+      Math.min(prev, Math.max(0, quizData.questions.length - 1))
+    );
+  }, [quizData.questions.length]);
 
   useEffect(() => {
     return () => {
@@ -409,10 +423,10 @@ export default function StudioPageClient() {
       setQuizMode(nextMode);
       setSelectedQuizId(null);
       setQuizKind(nextKind);
-      setQuizDraft("");
       setQuizTitle("");
       setQuizError(null);
       setQuizData(makeBlankQuiz());
+      setActiveQuestionIndex(0);
       setRevealedAnswers({});
       clearPreviews();
       setImageFiles([null]);
@@ -457,11 +471,11 @@ export default function StudioPageClient() {
     setQuizMode("new");
     setQuizKind("system");
     setSelectedQuizId(null);
-    setQuizDraft("");
     setQuizTitle("");
     setQuizError(null);
     const nextQuiz = makeBlankQuiz();
     setQuizData(nextQuiz);
+    setActiveQuestionIndex(0);
     setRevealedAnswers({});
     clearPreviews();
     setImageFiles(new Array(nextQuiz.questions.length).fill(null));
@@ -496,9 +510,9 @@ export default function StudioPageClient() {
       setQuizMode("existing");
       setSelectedQuizId(quizId);
       setQuizKind(data.quiz.catalogKind ?? "system");
-      setQuizDraft(quizId);
       setQuizTitle(String(data.quiz.title ?? ""));
       setQuizData(normalizedQuiz);
+      setActiveQuestionIndex(0);
       setRevealedAnswers({});
       clearPreviews();
       resizeImageState(normalizedQuiz.questions.length);
@@ -527,6 +541,8 @@ export default function StudioPageClient() {
   }
 
   function addQuestion() {
+    if (quizData.questions.length >= MAX_QUIZ_QUESTIONS) return;
+
     setQuizData((prev) => {
       const nextIndex = prev.questions.length;
       return {
@@ -534,6 +550,7 @@ export default function StudioPageClient() {
         questions: [...prev.questions, makeBlankQuestion(nextIndex)],
       };
     });
+    setActiveQuestionIndex(quizData.questions.length);
     setImageFiles((prev) => [...prev, null]);
     setImagePreviews((prev) => [...prev, ""]);
     setSaveSuccess(null);
@@ -560,6 +577,9 @@ export default function StudioPageClient() {
       if (removed) URL.revokeObjectURL(removed);
       return next;
     });
+    setActiveQuestionIndex((prev) =>
+      Math.min(prev, Math.max(0, quizData.questions.length - 2))
+    );
     setSaveSuccess(null);
     setSaveError(null);
   }
@@ -694,6 +714,14 @@ export default function StudioPageClient() {
       return issues;
     }
 
+    if (quizData.questions.length > MAX_QUIZ_QUESTIONS) {
+      issues.push(
+        t("add.quiz.validation.maxQuestions", {
+          count: MAX_QUIZ_QUESTIONS,
+        })
+      );
+    }
+
     quizData.questions.forEach((question, index) => {
       if (!question.title.trim()) {
         issues.push(t("add.quiz.validation.questionPrompt", { index: index + 1 }));
@@ -821,11 +849,20 @@ export default function StudioPageClient() {
   const currentTopic = selectedTopic
     ? topics.find((topic) => topic.id === selectedTopic.id) ?? null
     : null;
-  const quizzes = currentTopic?.quizzes ?? [];
+  const currentTopicLabel = currentTopic?.title ?? formatTopicTitle(selectedTopic?.id ?? "");
+  const quizzes = useMemo(() => currentTopic?.quizzes ?? [], [currentTopic?.quizzes]);
+  const filteredTopics = useMemo(() => {
+    const term = topicSearch.trim().toLowerCase();
+    if (!term) return topics;
+    return topics.filter(
+      (topic) =>
+        topic.title.toLowerCase().includes(term) || topic.id.toLowerCase().includes(term)
+    );
+  }, [topicSearch, topics]);
 
-  const topicsPageCount = Math.max(1, Math.ceil(topics.length / TOPICS_PER_PAGE));
+  const topicsPageCount = Math.max(1, Math.ceil(filteredTopics.length / TOPICS_PER_PAGE));
   const topicsPageSafe = Math.min(topicsPage, topicsPageCount - 1);
-  const pagedTopics = topics.slice(
+  const pagedTopics = filteredTopics.slice(
     topicsPageSafe * TOPICS_PER_PAGE,
     (topicsPageSafe + 1) * TOPICS_PER_PAGE
   );
@@ -890,6 +927,7 @@ export default function StudioPageClient() {
       issueCount: quizIssues.length,
     };
   }, [imageFiles, quizData.questions, quizIssues.length]);
+  const activeQuestion = quizData.questions[activeQuestionIndex] ?? quizData.questions[0] ?? null;
 
   if (isCheckingSession) {
     return (
@@ -1024,7 +1062,7 @@ export default function StudioPageClient() {
                     <p className="mt-1 text-sm text-slate-500">{t("add.topic.existingHint")}</p>
                   </div>
                   <div className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                    {t("add.library.count", { count: topics.length })}
+                    {t("add.topic.matchCount", { count: filteredTopics.length })}
                   </div>
                 </div>
 
@@ -1036,6 +1074,12 @@ export default function StudioPageClient() {
                   </div>
                 ) : (
                   <>
+                    <input
+                      value={topicSearch}
+                      onChange={(event) => setTopicSearch(event.target.value)}
+                      placeholder={t("add.topic.searchPlaceholder")}
+                      className="mt-4 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
+                    />
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       {pagedTopics.map((topic) => {
                         const missingImages = topic.quizzes.reduce(
@@ -1067,6 +1111,12 @@ export default function StudioPageClient() {
                         );
                       })}
                     </div>
+
+                    {filteredTopics.length === 0 ? (
+                      <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                        {t("add.topic.noMatches")}
+                      </div>
+                    ) : null}
 
                     {topicsPageCount > 1 ? (
                       <div className="mt-5 flex items-center justify-between gap-3 text-xs text-slate-500">
@@ -1108,7 +1158,9 @@ export default function StudioPageClient() {
                 {selectedTopic ? (
                   <>
                     {t("add.topic.selected")}{" "}
-                    <span className="font-semibold text-slate-900">{selectedTopic.id}</span>
+                    <span className="font-semibold text-slate-900">
+                      {currentTopicLabel || selectedTopic.id}
+                    </span>
                   </>
                 ) : (
                   t("add.topic.selectPrompt")
@@ -1157,12 +1209,42 @@ export default function StudioPageClient() {
               </div>
             </div>
 
+            {selectedTopic ? (
+              <div className="mt-6 flex flex-col gap-4 rounded-[28px] border border-sky-100 bg-sky-50/80 p-5 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700">
+                    {t("add.topic.contextLabel")}
+                  </div>
+                  <div className="mt-2 text-lg font-semibold text-slate-900">
+                    {currentTopicLabel || selectedTopic.id}
+                  </div>
+                  <div className="mt-1 text-sm text-slate-600">
+                    {t("add.topic.contextBody", {
+                      count: currentTopic?.quizzes.length ?? 0,
+                    })}
+                  </div>
+                  <div className="mt-2 text-xs font-medium text-slate-500">
+                    {t("add.slug")}{" "}
+                    <span className="font-semibold text-slate-900">{selectedTopic.id}</span>
+                  </div>
+                </div>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setStep(0)}>
+                  {t("add.topic.change")}
+                </Button>
+              </div>
+            ) : null}
+
             <div className="mt-6 grid gap-5 xl:grid-cols-[1.4fr_0.8fr]">
               <div className="space-y-5">
                 {quizMode === "existing" ? (
                   <div className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-sm shadow-slate-900/5">
                     <p className="text-sm font-semibold text-slate-900">
                       {t("add.quiz.selectExisting")}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {t("add.quiz.topicScope", {
+                        topic: currentTopicLabel || selectedTopic?.id || "—",
+                      })}
                     </p>
                     {currentTopic && currentTopic.quizzes.length > 0 ? (
                       <>
@@ -1323,31 +1405,19 @@ export default function StudioPageClient() {
                 ) : null}
 
                 <div className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-sm shadow-slate-900/5">
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                      {t("add.quiz.name")}
-                      <input
-                        value={quizDraft}
-                        onChange={(event) => setQuizDraft(event.target.value)}
-                        disabled={quizMode === "existing"}
-                        placeholder={t("add.quiz.placeholder")}
-                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100 disabled:bg-slate-50 disabled:text-slate-500"
-                      />
-                    </label>
-                    <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                      {t("add.quiz.displayTitle")}
-                      <input
-                        value={quizTitle}
-                        onChange={(event) => {
-                          const nextTitle = event.target.value;
-                          setQuizTitle(nextTitle);
-                          setQuizData((prev) => ({ ...prev, title: nextTitle }));
-                        }}
-                        placeholder={t("add.quiz.titlePlaceholder")}
-                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
-                      />
-                    </label>
-                  </div>
+                  <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                    {t("add.quiz.displayTitle")}
+                    <input
+                      value={quizTitle}
+                      onChange={(event) => {
+                        const nextTitle = event.target.value;
+                        setQuizTitle(nextTitle);
+                        setQuizData((prev) => ({ ...prev, title: nextTitle }));
+                      }}
+                      placeholder={t("add.quiz.titlePlaceholder")}
+                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
+                    />
+                  </label>
 
                   <div className="mt-3 text-xs font-medium text-slate-500">
                     {t("add.slug")}{" "}
@@ -1355,10 +1425,13 @@ export default function StudioPageClient() {
                       {quizMode === "existing" ? selectedQuizId ?? "—" : quizSlug || "—"}
                     </span>
                   </div>
+                  {quizMode === "new" ? (
+                    <div className="mt-1 text-xs text-slate-500">{t("add.quiz.slugAuto")}</div>
+                  ) : null}
                   {quizDuplicate ? (
                     <div className="mt-2 text-sm text-rose-700">{t("add.quiz.duplicate")}</div>
                   ) : null}
-                  {!quizSlugOk && quizDraft.trim() && quizMode === "new" ? (
+                  {!quizSlugOk && quizTitle.trim() && quizMode === "new" ? (
                     <div className="mt-2 text-sm text-rose-700">{t("add.slug.invalid")}</div>
                   ) : null}
 
@@ -1411,11 +1484,18 @@ export default function StudioPageClient() {
                         <p className="mt-1 text-sm text-slate-500">
                           {t("add.quiz.editorSubtitle")}
                         </p>
+                        <p className="mt-2 text-xs font-medium text-slate-500">
+                          {t("add.quiz.questionLimit", {
+                            current: quizData.questions.length,
+                            total: MAX_QUIZ_QUESTIONS,
+                          })}
+                        </p>
                       </div>
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
+                        disabled={quizData.questions.length >= MAX_QUIZ_QUESTIONS}
                         onClick={addQuestion}
                       >
                         <FiPlus className="mr-2 h-4 w-4" />
@@ -1424,34 +1504,69 @@ export default function StudioPageClient() {
                     </div>
 
                     <div className="mt-5 space-y-4">
-                      {quizData.questions.map((question, questionIndex) => {
-                        const optionEntries = Object.entries(question.options);
+                      <div className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="text-sm font-semibold text-slate-900">
+                          {t("add.quiz.questionPagination", {
+                            current: activeQuestionIndex + 1,
+                            total: quizData.questions.length,
+                          })}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={activeQuestionIndex === 0}
+                            onClick={() =>
+                              setActiveQuestionIndex((prev) => Math.max(0, prev - 1))
+                            }
+                          >
+                            {`← ${t("add.quiz.previousQuestion")}`}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={activeQuestionIndex >= quizData.questions.length - 1}
+                            onClick={() =>
+                              setActiveQuestionIndex((prev) =>
+                                Math.min(quizData.questions.length - 1, prev + 1)
+                              )
+                            }
+                          >
+                            {`${t("add.quiz.nextQuestion")} →`}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {activeQuestion ? (() => {
+                        const optionEntries = Object.entries(activeQuestion.options);
                         return (
                           <div
-                            key={`${question.id}-${questionIndex}`}
+                            key={`${activeQuestion.id}-${activeQuestionIndex}`}
                             className="rounded-[28px] border border-slate-200 bg-slate-50/80 p-4"
                           >
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                              <div>
+                              <div className="min-w-0 flex-1">
                                 <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
                                   {t("add.images.questionLabel", {
-                                    index: questionIndex + 1,
-                                    id: question.id,
+                                    index: activeQuestionIndex + 1,
+                                    id: activeQuestion.id,
                                   })}
                                 </div>
                                 <label className="mt-3 block text-sm font-semibold text-slate-700">
                                   {t("add.quiz.questionPrompt")}
                                   <textarea
-                                    value={question.title}
-                                    rows={2}
+                                    value={activeQuestion.title}
+                                    rows={3}
                                     onChange={(event) =>
-                                      updateQuestion(questionIndex, (current) => ({
+                                      updateQuestion(activeQuestionIndex, (current) => ({
                                         ...current,
                                         title: event.target.value,
                                       }))
                                     }
                                     placeholder={t("add.quiz.questionPromptPlaceholder")}
-                                    className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
+                                    className="mt-2 block w-full resize-y rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
                                   />
                                 </label>
                               </div>
@@ -1460,7 +1575,7 @@ export default function StudioPageClient() {
                                 variant="destructive"
                                 size="sm"
                                 disabled={quizData.questions.length <= 1}
-                                onClick={() => removeQuestion(questionIndex)}
+                                onClick={() => removeQuestion(activeQuestionIndex)}
                               >
                                 <FiTrash2 className="mr-2 h-4 w-4" />
                                 {t("add.quiz.removeQuestion")}
@@ -1479,17 +1594,18 @@ export default function StudioPageClient() {
                                     </label>
                                     <button
                                       type="button"
-                                      onClick={() => removeOption(questionIndex, optionId)}
+                                      onClick={() => removeOption(activeQuestionIndex, optionId)}
                                       disabled={optionEntries.length <= 2}
-                                      className="text-xs font-semibold text-slate-500 transition hover:text-slate-900 disabled:opacity-40"
+                                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-slate-900 disabled:opacity-40"
                                     >
+                                      <FiTrash2 className="h-3.5 w-3.5" />
                                       {t("add.quiz.removeOption")}
                                     </button>
                                   </div>
                                   <input
                                     value={value}
                                     onChange={(event) =>
-                                      updateQuestion(questionIndex, (current) => ({
+                                      updateQuestion(activeQuestionIndex, (current) => ({
                                         ...current,
                                         options: {
                                           ...current.options,
@@ -1497,7 +1613,9 @@ export default function StudioPageClient() {
                                         },
                                       }))
                                     }
-                                    placeholder={t("add.quiz.optionPlaceholder", { option: optionId })}
+                                    placeholder={t("add.quiz.optionPlaceholder", {
+                                      option: optionId,
+                                    })}
                                     className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
                                   />
                                 </div>
@@ -1508,9 +1626,9 @@ export default function StudioPageClient() {
                               <label className="grid gap-2 text-sm font-semibold text-slate-700 sm:max-w-[220px]">
                                 {t("add.quiz.correctOption")}
                                 <select
-                                  value={question.correct}
+                                  value={activeQuestion.correct}
                                   onChange={(event) =>
-                                    updateQuestion(questionIndex, (current) => ({
+                                    updateQuestion(activeQuestionIndex, (current) => ({
                                       ...current,
                                       correct: event.target.value,
                                     }))
@@ -1529,7 +1647,7 @@ export default function StudioPageClient() {
                                 variant="secondary"
                                 size="sm"
                                 disabled={optionEntries.length >= OPTION_IDS.length}
-                                onClick={() => addOption(questionIndex)}
+                                onClick={() => addOption(activeQuestionIndex)}
                               >
                                 <FiPlus className="mr-2 h-4 w-4" />
                                 {t("add.quiz.addOption")}
@@ -1537,7 +1655,7 @@ export default function StudioPageClient() {
                             </div>
                           </div>
                         );
-                      })}
+                      })() : null}
                     </div>
                   </div>
 
@@ -1927,12 +2045,12 @@ export default function StudioPageClient() {
                       <span className="font-semibold text-slate-900">{t("add.preview.images")}</span>{" "}
                       {summaryStats.imageCount}
                     </div>
-                    {currentTopic ? (
+                    {selectedTopic ? (
                       <div>
                         <span className="font-semibold text-slate-900">
                           {t("add.preview.currentTopic")}
                         </span>{" "}
-                        {currentTopic.title}
+                        {currentTopicLabel || selectedTopic.id}
                       </div>
                     ) : null}
                   </div>

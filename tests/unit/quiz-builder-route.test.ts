@@ -83,6 +83,7 @@ vi.mock("../../src/lib/quizzes/store", () => ({
 }));
 
 vi.mock("../../src/lib/quizzes/validate", () => ({
+  MAX_QUIZ_QUESTIONS: 20,
   validateQuiz: state.validateQuiz,
 }));
 
@@ -445,6 +446,37 @@ describe("/api/quiz-builder", () => {
     expect(badSlug.status).toBe(400);
     await expect(badSlug.json()).resolves.toEqual({
       error: "Slug inválido para tema ou quiz.",
+    });
+  });
+
+  it("rejects builder payloads that exceed the maximum question count", async () => {
+    const route = await getRoute();
+    const form = new FormData();
+    form.append("topicId", "science");
+    form.append("quizId", "quiz-1");
+    form.append(
+      "quizData",
+      JSON.stringify({
+        title: "Science Quiz",
+        questions: Array.from({ length: 21 }, (_, index) => ({
+          id: `q${index + 1}`,
+          title: `Question ${index + 1}`,
+          options: { A: "Alpha", B: "Beta" },
+          correct: "A",
+        })),
+      })
+    );
+
+    const response = await route.POST(
+      new Request("http://localhost/api/quiz-builder", {
+        method: "POST",
+        body: form,
+      })
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "O quiz pode ter no máximo 20 perguntas.",
     });
   });
 

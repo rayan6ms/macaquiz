@@ -218,10 +218,6 @@ async function fillDraftQuiz(user: ReturnType<typeof userEvent.setup>) {
   );
   await user.click(screen.getByRole("button", { name: /Continue/ }));
   await user.type(
-    screen.getByPlaceholderText("e.g. solar-system-basics"),
-    "Animal Facts"
-  );
-  await user.type(
     screen.getByPlaceholderText("e.g. Solar System Basics"),
     "Animal Facts"
   );
@@ -345,7 +341,7 @@ describe("AddPage", () => {
     await user.click(screen.getByRole("button", { name: /Continue/ }));
 
     await user.click(screen.getByRole("button", { name: "New quiz" }));
-    await user.type(screen.getByPlaceholderText("e.g. solar-system-basics"), "Quiz 1");
+    await user.type(screen.getByPlaceholderText("e.g. Solar System Basics"), "Quiz 1");
     expect(
       await screen.findByText("A quiz with this name already exists in this topic.")
     ).toBeInTheDocument();
@@ -440,6 +436,7 @@ describe("AddPage", () => {
         ],
       })
     );
+    expect(form.get("quizId")).toBe("animal-facts");
     expect(calls.filter((call) => call.url === "/api/quiz-builder" && call.method === "GET")).toHaveLength(2);
   });
 
@@ -624,5 +621,37 @@ describe("AddPage", () => {
     unmount();
 
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock-2");
+  });
+
+  it("keeps the editor paged one question at a time and stops at the maximum question count", async () => {
+    installFetchMock(({ url, method }) => {
+      if (url === "/api/admin/session" && method === "GET") {
+        return jsonResponse({ session: makeSession("editor") });
+      }
+      if (url === "/api/quiz-builder" && method === "GET") {
+        return jsonResponse({ topics: [] });
+      }
+      return jsonResponse({ error: "Unexpected" }, 500);
+    });
+
+    const user = userEvent.setup();
+    renderWithProviders(<AddPage />);
+
+    await waitForAuthorizedShell();
+    await user.type(
+      screen.getByPlaceholderText("e.g. Space, world history, cinema"),
+      "Animals"
+    );
+    await user.click(screen.getByRole("button", { name: /Continue/ }));
+
+    expect(await screen.findByText("Question 1 of 1")).toBeInTheDocument();
+
+    for (let index = 0; index < 19; index += 1) {
+      await user.click(screen.getByRole("button", { name: "Add question" }));
+    }
+
+    expect(await screen.findByText("Question 20 of 20")).toBeInTheDocument();
+    expect(screen.getByText("20 / 20 questions")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add question" })).toBeDisabled();
   });
 });
