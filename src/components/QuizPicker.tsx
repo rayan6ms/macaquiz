@@ -149,7 +149,7 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="flex max-h-[85vh] w-full max-w-5xl flex-col gap-4 overflow-hidden rounded-4xl bg-white p-6 shadow-2xl"
+        className="flex max-h-[85vh] min-h-[min(32rem,85vh)] w-full max-w-5xl flex-col gap-4 overflow-hidden rounded-4xl bg-white p-6 shadow-2xl sm:min-h-[min(36rem,85vh)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="quiz-picker-title"

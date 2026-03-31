@@ -96,7 +96,7 @@ function buildActions(room: RoomState | null) {
 }
 
 function buildHook(overrides?: RoomHookOverrides) {
-  const room = overrides?.room ?? buildRoom();
+  const room = overrides?.room === undefined ? buildRoom() : overrides.room;
   const playerId = overrides?.playerId ?? "player-1";
   const me =
     overrides?.me === undefined
@@ -253,6 +253,61 @@ describe("RoomPage", () => {
       });
     });
     expect(screen.getByText("Host approval is required before you can join this room.")).toBeInTheDocument();
+  });
+
+  it("shows the join overlay for direct links before any room snapshot is loaded", async () => {
+    const user = userEvent.setup();
+    const joinRoom = vi.fn(async () => ({ ok: true, room: buildRoom() }));
+
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      room: null,
+      playerId: "player-1",
+      me: null,
+      isHost: false,
+      actions: { joinRoom },
+    });
+
+    await renderRoomPage();
+
+    expect(screen.getAllByText("Join room")).toHaveLength(2);
+    expect(screen.queryByText("Connecting...")).not.toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Nickname"), "Casey");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+
+    await waitFor(() => {
+      expect(joinRoom).toHaveBeenCalledWith("Casey", {
+        asSpectator: false,
+        inviteCode: undefined,
+      });
+    });
+  });
+
+  it("reveals the invite code field after an invite-required join failure without a snapshot", async () => {
+    const user = userEvent.setup();
+    const joinRoom = vi.fn(async () => ({
+      ok: false as const,
+      error: { code: "INVITE_REQUIRED" as const, message: "Enter the invite code shared by the host." },
+    }));
+
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      room: null,
+      playerId: "player-1",
+      me: null,
+      isHost: false,
+      actions: { joinRoom },
+    });
+
+    await renderRoomPage();
+
+    expect(screen.queryByPlaceholderText("Invite code")).not.toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Nickname"), "Casey");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Invite code")).toBeInTheDocument();
+    });
   });
 
   it("shows kick and ban controls for the host and wires the ban action", async () => {

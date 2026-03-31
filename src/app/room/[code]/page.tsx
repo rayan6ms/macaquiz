@@ -173,6 +173,7 @@ export default function RoomPage() {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joinAsSpectator, setJoinAsSpectator] = useState(false);
   const [inviteCodeInput, setInviteCodeInput] = useState("");
+  const [joinInviteCodeVisible, setJoinInviteCodeVisible] = useState(false);
   const [joinLoading, setJoinLoading] = useState(false);
   const [quizPreview, setQuizPreview] = useState<QuizPreview | null>(null);
   const [quizPickerOpen, setQuizPickerOpen] = useState(false);
@@ -203,7 +204,10 @@ export default function RoomPage() {
   const isJoined = Boolean(
     room && state.playerId && room.players.some((player) => player.id === state.playerId)
   );
-  const showJoinOverlay = Boolean(room && state.playerId && !isJoined && !state.roomError);
+  const showJoinOverlay = Boolean(state.playerId && !isJoined && !state.roomError);
+  const joinRequiresInvite =
+    room?.game.roomPrivacy === "invite_only" || joinInviteCodeVisible;
+  const joinNeedsHostApproval = room?.game.hostApprovalRequired ?? false;
   const joinDialogRef = useDialogFocusTrap(showJoinOverlay);
   const nicknameDialogRef = useDialogFocusTrap(nicknameModalOpen);
 
@@ -215,20 +219,32 @@ export default function RoomPage() {
   useEffect(() => {
     hasRequestedJoin.current = false;
     setJoinError(null);
+    setJoinInviteCodeVisible(false);
   }, [roomCode]);
 
   useEffect(() => {
-    if (!roomCode || hasRequestedJoin.current || !room || !state.playerId || isJoined) return;
+    if (
+      !roomCode ||
+      hasRequestedJoin.current ||
+      !state.playerId ||
+      isJoined ||
+      state.roomError
+    ) {
+      return;
+    }
     const stored = getStoredNickname().trim();
     if (!stored) return;
     hasRequestedJoin.current = true;
     void (async () => {
       const res = await actions.joinRoom(stored);
       if (!res.ok) {
+        if (res.error.code === "INVITE_REQUIRED") {
+          setJoinInviteCodeVisible(true);
+        }
         setJoinError(res.error.message);
       }
     })();
-  }, [roomCode, room, state.playerId, isJoined, actions]);
+  }, [roomCode, state.playerId, isJoined, state.roomError, actions]);
 
   useEffect(() => {
     if (!room) return;
@@ -349,7 +365,6 @@ export default function RoomPage() {
   }, [room?.game.selectedQuizId, t]);
 
   async function handleJoin() {
-    if (!room) return;
     setJoinError(null);
     if (!nickname.trim()) {
       const message = t("room.error.enterNickname");
@@ -357,7 +372,7 @@ export default function RoomPage() {
       pushToast(message, "error");
       return;
     }
-    if (room.game.roomPrivacy === "invite_only" && !inviteCodeInput.trim()) {
+    if (joinRequiresInvite && !inviteCodeInput.trim()) {
       const message = t("room.error.enterInvite");
       setJoinError(message);
       pushToast(message, "error");
@@ -370,6 +385,9 @@ export default function RoomPage() {
     });
     setJoinLoading(false);
     if (!res.ok) {
+      if (res.error.code === "INVITE_REQUIRED") {
+        setJoinInviteCodeVisible(true);
+      }
       setJoinError(res.error.message);
       pushToast(
         res.error.code === "JOIN_APPROVAL_PENDING" ? res.error.message : res.error.message,
@@ -801,10 +819,96 @@ export default function RoomPage() {
       >
         <div className="mx-auto flex max-w-2xl flex-col gap-6">
           <Card>
-            <h1 className="text-title font-display">{t("room.connecting.title")}</h1>
-            <p className="mt-2 text-body text-slate-600">{t("room.connecting.subtitle")}</p>
+            {showJoinOverlay ? (
+              <>
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+                  {t("room.joinOverlay.title")}
+                </p>
+                <h1 className="mt-2 text-title font-display text-slate-900">Room {roomCode}</h1>
+                <p className="mt-2 text-body text-slate-600">
+                  {t("room.joinOverlay.subtitle")}
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-title font-display">{t("room.connecting.title")}</h1>
+                <p className="mt-2 text-body text-slate-600">{t("room.connecting.subtitle")}</p>
+              </>
+            )}
           </Card>
         </div>
+
+        {showJoinOverlay ? (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 px-4 py-6 backdrop-blur sm:items-center">
+            <div
+              ref={joinDialogRef}
+              tabIndex={-1}
+              className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-[32px] bg-white p-6 shadow-2xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="join-room-title"
+            >
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+                {t("room.joinOverlay.title")}
+              </p>
+              <h2 id="join-room-title" className="mt-2 text-2xl font-semibold text-slate-900">
+                Room {roomCode}
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">{t("room.joinOverlay.subtitle")}</p>
+              <div className="mt-5 grid gap-4">
+                <RoomCodeInput
+                  value={roomCode}
+                  onChange={() => {}}
+                  disabled
+                  label={t("room.joinOverlay.code")}
+                />
+                <input
+                  value={nicknameValue}
+                  onChange={(event) => setNickname(event.target.value)}
+                  placeholder={t("room.joinOverlay.nickname.placeholder")}
+                  className="min-h-12 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base shadow-sm outline-none transition focus:border-slate-400"
+                />
+                {joinRequiresInvite ? (
+                  <input
+                    value={inviteCodeInput}
+                    onChange={(event) => setInviteCodeInput(event.target.value.toUpperCase())}
+                    placeholder={t("room.joinOverlay.invite.placeholder")}
+                    className="min-h-12 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base tracking-widest shadow-sm outline-none transition focus:border-slate-400"
+                  />
+                ) : null}
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={joinAsSpectator}
+                    onChange={(event) => setJoinAsSpectator(event.target.checked)}
+                  />
+                  {t("room.joinOverlay.spectator")}
+                </label>
+                {joinNeedsHostApproval ? (
+                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs text-indigo-900">
+                    {t("room.joinOverlay.hostApproval")}
+                  </div>
+                ) : null}
+                {joinError ? (
+                  <div
+                    className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+                    role="alert"
+                  >
+                    {joinError}
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap gap-3">
+                  <Button variant="secondary" onClick={() => router.push("/")}>
+                    {t("room.joinOverlay.back")}
+                  </Button>
+                  <Button onClick={handleJoin} disabled={joinLoading} className="flex-1">
+                    {joinLoading ? t("join.joining") : t("common.join")}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </main>
     );
   }
@@ -2076,7 +2180,7 @@ export default function RoomPage() {
                 placeholder={t("room.joinOverlay.nickname.placeholder")}
                 className="min-h-12 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base shadow-sm outline-none transition focus:border-slate-400"
               />
-              {room.game.roomPrivacy === "invite_only" ? (
+              {joinRequiresInvite ? (
                 <input
                   value={inviteCodeInput}
                   onChange={(event) => setInviteCodeInput(event.target.value.toUpperCase())}
@@ -2092,7 +2196,7 @@ export default function RoomPage() {
                 />
                 {t("room.joinOverlay.spectator")}
               </label>
-              {room.game.hostApprovalRequired ? (
+              {joinNeedsHostApproval ? (
                 <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs text-indigo-900">
                   {t("room.joinOverlay.hostApproval")}
                 </div>
