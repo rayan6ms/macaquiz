@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -111,6 +113,6 @@ describe("AdminDashboardPage", () => {
     expect(await screen.findByText("The home page feels smooth.")).toBeInTheDocument();
     expect(screen.getByText("Quiz picker did not open.")).toBeInTheDocument();
     expect(screen.getByText("Socket exploded")).toBeInTheDocument();
-    expect(screen.getByText("Automatic incidents")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Automatic incidents" })).toBeInTheDocument();
   });
 });

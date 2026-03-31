@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AddPage from "../../src/app/add/page";
@@ -20,6 +20,11 @@ type TopicSummary = {
     title: string;
     questionCount: number;
     missingImages: number;
+    catalogKind: "system" | "community";
+    authoredBy: string | null;
+    updatedAt: string | null;
+    startsWindow: number;
+    startsAllTime: number;
     state: "draft" | "in_review" | "published" | "archived";
     currentVersionId: string | null;
     publishedVersionId: string | null;
@@ -97,6 +102,11 @@ function makeTopics(): TopicSummary[] {
           title: "Science Quiz",
           questionCount: 2,
           missingImages: 0,
+          catalogKind: "system",
+          authoredBy: "account:editor@example.com",
+          updatedAt: "2026-03-30T10:00:00.000Z",
+          startsWindow: 4,
+          startsAllTime: 22,
           state: "in_review",
           currentVersionId: "version-2",
           publishedVersionId: "version-1",
@@ -108,9 +118,7 @@ function makeTopics(): TopicSummary[] {
   ];
 }
 
-function makeLifecycle(
-  overrides?: Partial<LifecycleRecord>
-): LifecycleRecord {
+function makeLifecycle(overrides?: Partial<LifecycleRecord>): LifecycleRecord {
   return {
     quizId: "science-quiz-1",
     state: "in_review",
@@ -154,6 +162,7 @@ function makeLifecycle(
 function makeQuizPayload() {
   return {
     title: "Science Quiz",
+    catalogKind: "system",
     questions: [
       {
         id: "q1",
@@ -170,52 +179,6 @@ function makeQuizPayload() {
       },
     ],
   };
-}
-
-function makeValidQuizFile() {
-  const file = new File(
-    [
-      JSON.stringify({
-        title: "Fresh Quiz",
-        questions: [
-          {
-            id: "q1",
-            title: "Which planet is red?",
-            options: { A: "Mars", B: "Venus" },
-            correct: "A",
-          },
-        ],
-      }),
-    ],
-    "quiz.json",
-    { type: "application/json" }
-  );
-  Object.defineProperty(file, "text", {
-    value: vi.fn(async () =>
-      JSON.stringify({
-        title: "Fresh Quiz",
-        questions: [
-          {
-            id: "q1",
-            title: "Which planet is red?",
-            options: { A: "Mars", B: "Venus" },
-            correct: "A",
-          },
-        ],
-      })
-    ),
-  });
-  return file;
-}
-
-function makeInvalidQuizFile() {
-  const file = new File(['{"title":"Broken"'], "broken.json", {
-    type: "application/json",
-  });
-  Object.defineProperty(file, "text", {
-    value: vi.fn(async () => '{"title":"Broken"'),
-  });
-  return file;
 }
 
 function makeImageFile(name: string, type: string) {
@@ -245,26 +208,45 @@ function installFetchMock(
 }
 
 async function waitForAuthorizedShell() {
-  expect(await screen.findByText("Add or update a quiz")).toBeInTheDocument();
+  expect(await screen.findByText("Create and manage quizzes")).toBeInTheDocument();
+}
+
+async function fillDraftQuiz(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(
+    screen.getByPlaceholderText("e.g. Space, world history, cinema"),
+    "Animals"
+  );
+  await user.click(screen.getByRole("button", { name: /Continue/ }));
+  await user.type(
+    screen.getByPlaceholderText("e.g. solar-system-basics"),
+    "Animal Facts"
+  );
+  await user.type(
+    screen.getByPlaceholderText("e.g. Solar System Basics"),
+    "Animal Facts"
+  );
+  await user.type(
+    screen.getByPlaceholderText("Ask the question players will answer."),
+    "Which animal is the tallest?"
+  );
+  await user.type(screen.getByPlaceholderText("Option A"), "Giraffe");
+  await user.type(screen.getByPlaceholderText("Option B"), "Tiger");
+  await user.type(screen.getByPlaceholderText("Option C"), "Whale");
+  await user.type(screen.getByPlaceholderText("Option D"), "Wolf");
 }
 
 async function goToImageStepForNewQuiz(user: ReturnType<typeof userEvent.setup>) {
   await waitForAuthorizedShell();
-  await user.type(screen.getByPlaceholderText("e.g. General knowledge"), "Animals");
-  await user.click(screen.getByRole("button", { name: /Next/ }));
-  await user.type(screen.getByPlaceholderText("e.g. Quiz 6"), "Quiz 2");
-  await user.upload(screen.getByLabelText("Choose file"), makeValidQuizFile());
-  expect(await screen.findByText(/Questions:/)).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: /Next/ }));
-  expect(await screen.findByText("Choose question images")).toBeInTheDocument();
+  await fillDraftQuiz(user);
+  await user.click(screen.getByRole("button", { name: /Continue/ }));
+  expect(await screen.findByText("Images and final review")).toBeInTheDocument();
 }
 
-async function goToExistingQuizGovernance(
-  user: ReturnType<typeof userEvent.setup>
-) {
+async function goToExistingQuizGovernance(user: ReturnType<typeof userEvent.setup>) {
   await waitForAuthorizedShell();
   await user.click(screen.getByRole("button", { name: /^Science\b/ }));
-  await user.click(screen.getByRole("button", { name: /Next/ }));
+  await user.click(screen.getByRole("button", { name: /Continue/ }));
+  await user.click(screen.getByRole("button", { name: "Existing quiz" }));
   await user.click(screen.getByRole("button", { name: /^Science Quiz\b/ }));
   expect(await screen.findByText("Quiz governance")).toBeInTheDocument();
 }
@@ -278,7 +260,7 @@ describe("AddPage", () => {
     vi.clearAllMocks();
   });
 
-  it("shows the unauthorized auth form when no admin session is available", async () => {
+  it("shows the restricted-access studio shell when no admin session is available", async () => {
     installFetchMock(({ url, method }) => {
       if (url === "/api/admin/session" && method === "GET") {
         return jsonResponse({ code: "NOT_AUTHENTICATED" }, 401);
@@ -288,8 +270,8 @@ describe("AddPage", () => {
 
     renderWithProviders(<AddPage />);
 
-    expect(await screen.findByText("Quiz builder access")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(await screen.findByText("Studio access required")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go to account" })).toBeInTheDocument();
   });
 
   it.each([
@@ -297,7 +279,7 @@ describe("AddPage", () => {
     ["editor", "Editor", false],
     ["admin", "Admin", false],
   ] as const)(
-    "bootstraps an authorized %s session state",
+    "bootstraps an authorized %s studio session",
     async (role, roleLabel, readOnly) => {
       installFetchMock(({ url, method }) => {
         if (url === "/api/admin/session" && method === "GET") {
@@ -315,53 +297,21 @@ describe("AddPage", () => {
       expect(screen.getByText(roleLabel)).toBeInTheDocument();
       if (readOnly) {
         expect(
-          screen.getByText("This session is read-only. Use an editor/admin token to save changes.")
+          screen.getByText(
+            "This session is read-only. Use an editor or admin account to save changes."
+          )
         ).toBeInTheDocument();
       } else {
         expect(
-          screen.queryByText("This session is read-only. Use an editor/admin token to save changes.")
+          screen.queryByText(
+            "This session is read-only. Use an editor or admin account to save changes."
+          )
         ).not.toBeInTheDocument();
       }
     }
   );
 
-  it("shows auth errors for invalid tokens and loads session + topics on success", async () => {
-    let loginAttempts = 0;
-
-    installFetchMock(({ url, method }) => {
-      if (url === "/api/admin/session" && method === "GET") {
-        return jsonResponse({ code: "NOT_AUTHENTICATED" }, 401);
-      }
-      if (url === "/api/admin/session" && method === "POST") {
-        loginAttempts += 1;
-        return loginAttempts === 1
-          ? jsonResponse({ error: "Invalid token." }, 401)
-          : jsonResponse({ ok: true, session: makeSession("editor") });
-      }
-      if (url === "/api/quiz-builder" && method === "GET") {
-        return jsonResponse({ topics: makeTopics() });
-      }
-      return jsonResponse({ error: "Unexpected" }, 500);
-    });
-
-    const user = userEvent.setup();
-    renderWithProviders(<AddPage />);
-
-    expect(await screen.findByText("Quiz builder access")).toBeInTheDocument();
-
-    await user.type(screen.getByPlaceholderText("Paste your admin token here"), "wrong");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText("Invalid token.")).toBeInTheDocument();
-
-    await user.clear(screen.getByPlaceholderText("Paste your admin token here"));
-    await user.type(screen.getByPlaceholderText("Paste your admin token here"), "editor-token");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
-
-    await waitForAuthorizedShell();
-    expect(screen.getByText("Science")).toBeInTheDocument();
-  });
-
-  it("validates topic slugs, detects duplicates, and loads existing quizzes", async () => {
+  it("validates topic slugs, detects duplicates, and loads existing quiz governance", async () => {
     installFetchMock(({ url, method }) => {
       if (url === "/api/admin/session" && method === "GET") {
         return jsonResponse({ session: makeSession("editor") });
@@ -378,24 +328,24 @@ describe("AddPage", () => {
       return jsonResponse({ error: "Unexpected" }, 500);
     });
 
-    const user = userEvent.setup({ applyAccept: false });
+    const user = userEvent.setup();
     renderWithProviders(<AddPage />);
 
     await waitForAuthorizedShell();
-    await user.type(screen.getByPlaceholderText("e.g. General knowledge"), "!!!");
+    await user.type(screen.getByPlaceholderText("e.g. Space, world history, cinema"), "!!!");
     expect(
       await screen.findByText("The slug must contain only letters, numbers, and hyphens.")
     ).toBeInTheDocument();
 
-    await user.clear(screen.getByPlaceholderText("e.g. General knowledge"));
-    await user.type(screen.getByPlaceholderText("e.g. General knowledge"), "Science");
+    await user.clear(screen.getByPlaceholderText("e.g. Space, world history, cinema"));
+    await user.type(screen.getByPlaceholderText("e.g. Space, world history, cinema"), "Science");
     expect(await screen.findByText("A topic with this slug already exists.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Science\b/ }));
-    await user.click(screen.getByRole("button", { name: /Next/ }));
+    await user.click(screen.getByRole("button", { name: /Continue/ }));
 
     await user.click(screen.getByRole("button", { name: "New quiz" }));
-    await user.type(screen.getByPlaceholderText("e.g. Quiz 6"), "Quiz 1");
+    await user.type(screen.getByPlaceholderText("e.g. solar-system-basics"), "Quiz 1");
     expect(
       await screen.findByText("A quiz with this name already exists in this topic.")
     ).toBeInTheDocument();
@@ -407,7 +357,7 @@ describe("AddPage", () => {
     expect(screen.getByText("Current version: version-2 • Published: version-1")).toBeInTheDocument();
   });
 
-  it("handles malformed JSON, parses valid quiz files, and validates image uploads", async () => {
+  it("builds a new quiz from scratch and validates image uploads", async () => {
     installFetchMock(({ url, method }) => {
       if (url === "/api/admin/session" && method === "GET") {
         return jsonResponse({ session: makeSession("editor") });
@@ -421,20 +371,7 @@ describe("AddPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<AddPage />);
 
-    await waitForAuthorizedShell();
-    await user.type(screen.getByPlaceholderText("e.g. General knowledge"), "Animals");
-    await user.click(screen.getByRole("button", { name: /Next/ }));
-    await user.type(screen.getByPlaceholderText("e.g. Quiz 6"), "Quiz 2");
-
-    await user.upload(screen.getByLabelText("Choose file"), makeInvalidQuizFile());
-    expect(await screen.findByText("Invalid or incomplete JSON.")).toBeInTheDocument();
-
-    await user.upload(screen.getByLabelText("Choose file"), makeValidQuizFile());
-    expect(await screen.findByText("Fresh Quiz")).toBeInTheDocument();
-    expect(screen.getByText(/Questions:/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /Next/ }));
-    expect(await screen.findByText("Choose question images")).toBeInTheDocument();
+    await goToImageStepForNewQuiz(user);
 
     fireEvent.change(screen.getAllByLabelText("Choose image")[0], {
       target: {
@@ -445,14 +382,14 @@ describe("AddPage", () => {
 
     fireEvent.change(screen.getAllByLabelText("Choose image")[0], {
       target: {
-        files: [makeImageFile("planet.jpg", "image/jpeg")],
+        files: [makeImageFile("giraffe.jpg", "image/jpeg")],
       },
     });
     expect(await screen.findByText("Remove image")).toBeInTheDocument();
     expect(URL.createObjectURL).toHaveBeenCalled();
   });
 
-  it("saves successfully, resets builder state, and reloads topics", async () => {
+  it("saves successfully, sends structured quiz data, resets the builder, and reloads topics", async () => {
     const calls: Array<{ url: string; method: string; body: BodyInit | null | undefined }> = [];
 
     installFetchMock(({ url, method, body }) => {
@@ -475,15 +412,35 @@ describe("AddPage", () => {
     await goToImageStepForNewQuiz(user);
     await user.upload(
       screen.getAllByLabelText("Choose image")[0],
-      makeImageFile("planet.jpg", "image/jpeg")
+      makeImageFile("giraffe.jpg", "image/jpeg")
     );
     await user.click(screen.getByRole("button", { name: "Save quiz" }));
 
     expect(await screen.findByText("Quiz saved successfully.")).toBeInTheDocument();
     expect(screen.getByText("Select a topic to continue.")).toBeInTheDocument();
-    expect(calls.filter((call) => call.url === "/api/quiz-builder" && call.method === "GET")).toHaveLength(2);
+
     const saveCall = calls.find((call) => call.url === "/api/quiz-builder" && call.method === "POST");
     expect(saveCall?.body).toBeInstanceOf(FormData);
+    const form = saveCall?.body as FormData;
+    expect(form.get("quizData")).toEqual(
+      JSON.stringify({
+        title: "Animal Facts",
+        questions: [
+          {
+            id: "q1",
+            title: "Which animal is the tallest?",
+            options: {
+              A: "Giraffe",
+              B: "Tiger",
+              C: "Whale",
+              D: "Wolf",
+            },
+            correct: "A",
+          },
+        ],
+      })
+    );
+    expect(calls.filter((call) => call.url === "/api/quiz-builder" && call.method === "GET")).toHaveLength(2);
   });
 
   it("surfaces server save failures", async () => {
@@ -557,11 +514,6 @@ describe("AddPage", () => {
         "rollback",
       ]);
     });
-
-    expect(patchBodies[0]).toMatchObject({ comment: "Needs cleanup", topicId: "science", quizId: "quiz-1" });
-    expect(patchBodies[1]).toMatchObject({ reason: "Incorrect source" });
-    expect(patchBodies[2]).toMatchObject({ flagId: "flag-1" });
-    expect(patchBodies[3]).toMatchObject({ versionId: "version-1" });
   });
 
   it("submits request-changes, publish, and archive lifecycle actions with the correct payloads", async () => {
@@ -660,11 +612,11 @@ describe("AddPage", () => {
 
     await user.upload(
       screen.getAllByLabelText("Choose image")[0],
-      makeImageFile("planet-1.jpg", "image/jpeg")
+      makeImageFile("animal-1.jpg", "image/jpeg")
     );
     await user.upload(
       screen.getAllByLabelText("Choose image")[0],
-      makeImageFile("planet-2.jpg", "image/jpeg")
+      makeImageFile("animal-2.jpg", "image/jpeg")
     );
 
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock-1");

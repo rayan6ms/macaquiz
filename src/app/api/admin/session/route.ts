@@ -8,11 +8,40 @@ import {
   getAdminSession,
   type AdminCapability,
 } from "../../../../lib/ops/adminAuth";
+import { getIdentitySession } from "../../../../lib/identity/service";
+import { getPlayerSessionId } from "../../../../lib/identity/sessionCookie";
 import { opsLogger } from "../../../../lib/ops/logger";
 
 export const runtime = "nodejs";
 
 const LOGIN_CAPABILITIES: AdminCapability[] = ["quiz:mutate", "quiz:read", "ops:read"];
+
+function parseAdminEmails() {
+  return new Set(
+    (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+async function resolveAdminIdentityFromPlayerSession(req: NextRequest) {
+  const sessionId = getPlayerSessionId(req.headers);
+  if (!sessionId) return null;
+
+  const resolved = await getIdentitySession(sessionId);
+  const email = resolved?.user.email?.trim().toLowerCase() ?? "";
+  if (!email) return null;
+
+  const adminEmails = parseAdminEmails();
+  if (!adminEmails.has(email)) return null;
+
+  return {
+    actor: `account:${email}`,
+    role: "admin" as const,
+    capabilities: LOGIN_CAPABILITIES,
+  };
+}
 
 function resolveAuthFromToken(token: string) {
   for (const capability of LOGIN_CAPABILITIES) {
@@ -24,25 +53,46 @@ function resolveAuthFromToken(token: string) {
 
 export async function GET(req: NextRequest) {
   const session = getAdminSession(req);
-  if (!session.ok) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "NOT_AUTHENTICATED",
-        error: "No active admin session.",
+  if (session.ok) {
+    return NextResponse.json({
+      ok: true,
+      session: {
+        actor: session.identity.actor,
+        role: session.identity.role,
+        capabilities: session.identity.capabilities,
       },
-      { status: session.status }
-    );
+    });
   }
 
-  return NextResponse.json({
-    ok: true,
-    session: {
-      actor: session.identity.actor,
-      role: session.identity.role,
-      capabilities: session.identity.capabilities,
+  const playerIdentity = await resolveAdminIdentityFromPlayerSession(req);
+  if (playerIdentity) {
+    const bootstrap = createAdminSession(playerIdentity);
+    if (!bootstrap.ok) {
+      return NextResponse.json(
+        { ok: false, code: "SESSION_UNAVAILABLE", error: bootstrap.message },
+        { status: bootstrap.status }
+      );
+    }
+
+    const response = NextResponse.json({
+      ok: true,
+      session: playerIdentity,
+    });
+    response.headers.append(
+      "Set-Cookie",
+      buildAdminSessionCookie(bootstrap.value, bootstrap.ttlSeconds)
+    );
+    return response;
+  }
+
+  return NextResponse.json(
+    {
+      ok: false,
+      code: "NOT_AUTHENTICATED",
+      error: "No active admin session.",
     },
-  });
+    { status: session.status }
+  );
 }
 
 export async function POST(req: NextRequest) {

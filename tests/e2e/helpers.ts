@@ -55,7 +55,7 @@ export async function signInAsAdmin(page: Page) {
     },
   });
   expect(response.ok()).toBeTruthy();
-  await page.goto("/add");
+  await page.goto("/studio");
   await expect(page.getByText("Add or update a quiz")).toBeVisible();
 }
 

@@ -242,7 +242,7 @@ export default function AdminDashboardPage() {
               <p className="mt-3 max-w-2xl text-body text-slate-600">{t("admin.subtitle")}</p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link href="/add" className="inline-flex">
+              <Link href="/studio" className="inline-flex">
                 <Button variant="secondary">{t("admin.openBuilder")}</Button>
               </Link>
               {session ? (

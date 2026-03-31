@@ -30,10 +30,13 @@ const state = vi.hoisted(() => {
     rollbackQuizVersion: vi.fn(),
     transitionQuizLifecycle: vi.fn(),
     listQuizzesFromStore: vi.fn(),
+    listGovernanceRecordsFromStore: vi.fn(),
+    listQuizUsageStatsFromStore: vi.fn(),
     quizExistsInStore: vi.fn(),
     readQuizFromStore: vi.fn(),
     writeQuizToStore: vi.fn(),
     validateQuiz: vi.fn(),
+    getProductAnalyticsSnapshot: vi.fn(),
   };
 });
 
@@ -72,6 +75,8 @@ vi.mock("../../src/lib/quizzes/governance", () => ({
 
 vi.mock("../../src/lib/quizzes/store", () => ({
   listQuizzesFromStore: state.listQuizzesFromStore,
+  listGovernanceRecordsFromStore: state.listGovernanceRecordsFromStore,
+  listQuizUsageStatsFromStore: state.listQuizUsageStatsFromStore,
   quizExistsInStore: state.quizExistsInStore,
   readQuizFromStore: state.readQuizFromStore,
   writeQuizToStore: state.writeQuizToStore,
@@ -79,6 +84,10 @@ vi.mock("../../src/lib/quizzes/store", () => ({
 
 vi.mock("../../src/lib/quizzes/validate", () => ({
   validateQuiz: state.validateQuiz,
+}));
+
+vi.mock("../../src/lib/ops/analytics", () => ({
+  getProductAnalyticsSnapshot: state.getProductAnalyticsSnapshot,
 }));
 
 function makeIdentity(overrides?: Partial<{
@@ -209,10 +218,17 @@ beforeEach(() => {
   state.transitionQuizLifecycle.mockResolvedValue(makeLifecycleRecord());
 
   state.listQuizzesFromStore.mockResolvedValue([]);
+  state.listGovernanceRecordsFromStore.mockResolvedValue([]);
+  state.listQuizUsageStatsFromStore.mockResolvedValue([]);
   state.quizExistsInStore.mockResolvedValue(false);
   state.readQuizFromStore.mockResolvedValue(null);
   state.writeQuizToStore.mockResolvedValue(undefined);
   state.validateQuiz.mockReturnValue({ ok: true, errors: [] });
+  state.getProductAnalyticsSnapshot.mockReturnValue({
+    contentPerformance: {
+      quizzes: [],
+    },
+  });
 });
 
 afterEach(() => {
@@ -533,6 +549,20 @@ describe("/api/quiz-builder", () => {
     const form = new FormData();
     form.append("topicId", "science");
     form.append("quizId", "quiz-1");
+    form.append(
+      "quizData",
+      makeBuilderJson({
+        title: "Science Quiz",
+        questions: [
+          {
+            id: "q1",
+            title: "Which planet is red?",
+            options: { A: "Mars", B: "Venus" },
+            correct: "A",
+          },
+        ],
+      })
+    );
     form.append("image_0", makeJpegFile("replacement.jpg"));
 
     const response = await route.PUT(

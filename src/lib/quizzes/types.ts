@@ -24,12 +24,29 @@ export type QuizV2 = {
   questions: QuizQuestion[];
 };
 
+export type QuizCatalogKind = "system" | "community";
+
+export type QuizCatalogState = "draft" | "in_review" | "published" | "archived";
+
+export type QuizUsageSummary = {
+  startsWindow: number;
+  startsAllTime: number;
+  completionRateWindow: number;
+  averageCorrectRateWindow: number;
+  lastStartedAt: string | null;
+};
+
 export type QuizSummary = {
   id: string;
   title: string;
   questionCount: number;
   hasImages: boolean;
   group?: string;
+  catalogKind?: QuizCatalogKind;
+  lifecycleState?: QuizCatalogState;
+  authoredBy?: string | null;
+  updatedAt?: string | null;
+  usage?: QuizUsageSummary;
 };
 
 export type QuizPreview = {
@@ -38,6 +55,10 @@ export type QuizPreview = {
   questionCount: number;
   hasImages: boolean;
   group?: string;
+  catalogKind?: QuizCatalogKind;
+  lifecycleState?: QuizCatalogState;
+  authoredBy?: string | null;
+  usage?: QuizUsageSummary;
   firstQuestionPrompt?: string;
   firstQuestionImage?: string | null;
 };

@@ -1,5 +1,9 @@
 import { createHash, randomUUID } from "crypto";
 import type { GamePhase } from "../rooms/types";
+import {
+  recordQuizCompletionInStore,
+  recordQuizStartInStore,
+} from "../quizzes/store";
 import { opsLogger } from "./logger";
 
 type FunnelStep = "create" | "join" | "start" | "complete";
@@ -238,6 +242,9 @@ export function recordAnalyticsGameStarted(
   now = Date.now()
 ) {
   withAnalytics(() => {
+    if (input.quizId) {
+      recordQuizStartInStore(input.quizId, new Date(now).toISOString());
+    }
     incrementFunnel("start", now);
     const nextSessionId = `game:${roomCode}:${now}:${Math.floor(Math.random() * 10_000)}`;
     activeSessionsByRoom.set(roomCode, {
@@ -335,6 +342,9 @@ export function recordAnalyticsGameCompleted(
   now = Date.now()
 ) {
   withAnalytics(() => {
+    if (input.quizId) {
+      recordQuizCompletionInStore(input.quizId, new Date(now).toISOString());
+    }
     const session = activeSession(roomCode);
     const sessionId = session?.sessionId ?? `orphan:${roomCode}:${now}`;
     if (session?.completed) {

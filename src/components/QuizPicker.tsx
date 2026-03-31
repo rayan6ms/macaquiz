@@ -26,6 +26,8 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
 
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("all");
+  const [catalogKind, setCatalogKind] = useState<"all" | "system" | "community">("all");
+  const [sortBy, setSortBy] = useState<"trending" | "top" | "title" | "recent">("trending");
   const [activeId, setActiveId] = useState<string | null>(null);
 
   // Preview cache keyed by quizId
@@ -128,12 +130,50 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
   const filtered = useMemo(() => {
     const list = quizzes ?? [];
     const term = search.trim().toLowerCase();
-    return list.filter((quiz) => {
-      if (group !== "all" && quiz.group !== group) return false;
-      if (!term) return true;
-      return quiz.title.toLowerCase().includes(term) || quiz.id.toLowerCase().includes(term);
-    });
-  }, [quizzes, search, group]);
+    return list
+      .filter((quiz) => {
+        if (group !== "all" && quiz.group !== group) return false;
+        if (catalogKind !== "all" && quiz.catalogKind !== catalogKind) return false;
+        if (!term) return true;
+        return (
+          quiz.title.toLowerCase().includes(term) ||
+          quiz.id.toLowerCase().includes(term) ||
+          (quiz.authoredBy ?? "").toLowerCase().includes(term)
+        );
+      })
+      .sort((a, b) => {
+        if (sortBy === "trending") {
+          if ((b.usage?.startsWindow ?? 0) !== (a.usage?.startsWindow ?? 0)) {
+            return (b.usage?.startsWindow ?? 0) - (a.usage?.startsWindow ?? 0);
+          }
+          if ((b.usage?.startsAllTime ?? 0) !== (a.usage?.startsAllTime ?? 0)) {
+            return (b.usage?.startsAllTime ?? 0) - (a.usage?.startsAllTime ?? 0);
+          }
+          return a.title.localeCompare(b.title);
+        }
+        if (sortBy === "top") {
+          if ((b.usage?.startsAllTime ?? 0) !== (a.usage?.startsAllTime ?? 0)) {
+            return (b.usage?.startsAllTime ?? 0) - (a.usage?.startsAllTime ?? 0);
+          }
+          return a.title.localeCompare(b.title);
+        }
+        if (sortBy === "recent") {
+          return (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+        }
+        return a.title.localeCompare(b.title);
+      });
+  }, [catalogKind, group, quizzes, search, sortBy]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (filtered.length === 0) {
+      setActiveId(null);
+      return;
+    }
+    if (!activeId || !filtered.some((quiz) => quiz.id === activeId)) {
+      setActiveId(selectedQuizId ?? filtered[0]?.id ?? null);
+    }
+  }, [activeId, filtered, open, selectedQuizId]);
 
   async function handleSelect(quizId: string) {
     setSelecting(quizId);
@@ -182,6 +222,17 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
             placeholder={t("room.quizPicker.search")}
             className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm outline-none transition focus:border-slate-400"
           />
+          <select
+            value={catalogKind}
+            onChange={(event) =>
+              setCatalogKind(event.target.value as "all" | "system" | "community")
+            }
+            className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+          >
+            <option value="all">{t("room.quizPicker.allTypes")}</option>
+            <option value="system">{t("room.quizPicker.system")}</option>
+            <option value="community">{t("room.quizPicker.community")}</option>
+          </select>
           {groups.length > 1 ? (
             <select
               value={group}
@@ -195,6 +246,18 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
               ))}
             </select>
           ) : null}
+          <select
+            value={sortBy}
+            onChange={(event) =>
+              setSortBy(event.target.value as "trending" | "top" | "title" | "recent")
+            }
+            className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm"
+          >
+            <option value="trending">{t("room.quizPicker.sort.trending")}</option>
+            <option value="top">{t("room.quizPicker.sort.top")}</option>
+            <option value="recent">{t("room.quizPicker.sort.recent")}</option>
+            <option value="title">{t("room.quizPicker.sort.title")}</option>
+          </select>
         </div>
 
         <div className="min-h-0 flex-1 overflow-auto">
@@ -233,17 +296,41 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
                     >
                       <div className="flex items-center justify-between">
                         <div className="text-sm font-semibold text-slate-900">{quiz.title}</div>
-                        {isSelected ? (
-                          <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">
-                            {t("room.quizPicker.current")}
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <span
+                            className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${
+                              quiz.catalogKind === "community"
+                                ? "bg-violet-100 text-violet-700"
+                                : "bg-sky-100 text-sky-700"
+                            }`}
+                          >
+                            {quiz.catalogKind === "community"
+                              ? t("room.quizPicker.community")
+                              : t("room.quizPicker.system")}
                           </span>
-                        ) : null}
+                          {isSelected ? (
+                            <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">
+                              {t("room.quizPicker.current")}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                       <div className="text-xs text-slate-500">
                         {t("room.quizPicker.questions", { count: quiz.questionCount })}
                         {quiz.group ? ` · ${quiz.group}` : ""}
                         {quiz.hasImages ? ` · ${t("room.quizPicker.images")}` : ""}
                       </div>
+                      <div className="text-xs text-slate-500">
+                        {t("room.quizPicker.usage", {
+                          recent: quiz.usage?.startsWindow ?? 0,
+                          total: quiz.usage?.startsAllTime ?? 0,
+                        })}
+                      </div>
+                      {quiz.authoredBy ? (
+                        <div className="text-[11px] text-slate-400">
+                          {t("room.quizPicker.author", { actor: quiz.authoredBy })}
+                        </div>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -272,6 +359,38 @@ export default function QuizPicker({ open, selectedQuizId, onClose, onSelect }: 
                       {t("room.quizPicker.questions", { count: preview.questionCount })}
                       {preview.hasImages ? ` · ${t("room.quizPicker.includesImages")}` : ""}
                     </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <span
+                        className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${
+                          preview.catalogKind === "community"
+                            ? "bg-violet-100 text-violet-700"
+                            : "bg-sky-100 text-sky-700"
+                        }`}
+                      >
+                        {preview.catalogKind === "community"
+                          ? t("room.quizPicker.community")
+                          : t("room.quizPicker.system")}
+                      </span>
+                      {preview.lifecycleState ? (
+                        <span className="rounded-full bg-slate-200 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                          {preview.lifecycleState}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="text-xs text-slate-500">
+                      {t("room.quizPicker.usage", {
+                        recent: preview.usage?.startsWindow ?? 0,
+                        total: preview.usage?.startsAllTime ?? 0,
+                      })}
+                    </div>
+
+                    {preview.authoredBy ? (
+                      <div className="text-xs text-slate-500">
+                        {t("room.quizPicker.author", { actor: preview.authoredBy })}
+                      </div>
+                    ) : null}
 
                     {preview.firstQuestionImage ? (
                       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">

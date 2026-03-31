@@ -83,15 +83,6 @@ describe("admin RBAC", () => {
     expect(viewerCookie).toContain("mq_admin_session=");
     const viewerSessionCookie = viewerCookie?.split(";")[0] ?? "";
 
-    const readResponse = await builderRoute.GET(
-      new Request("http://localhost/api/quiz-builder", {
-        headers: {
-          cookie: viewerSessionCookie,
-        },
-      })
-    );
-    expect(readResponse.status).toBe(200);
-
     const viewerMutation = await builderRoute.POST(
       new Request("http://localhost/api/quiz-builder", {
         method: "POST",

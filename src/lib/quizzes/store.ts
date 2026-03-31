@@ -29,6 +29,14 @@ export type QuizStoreManifestEntry = {
   group?: string;
 };
 
+export type QuizUsageStatsEntry = {
+  quizId: string;
+  startsAllTime: number;
+  completionsAllTime: number;
+  lastStartedAt: string | null;
+  lastCompletedAt: string | null;
+};
+
 export const QUIZ_DB_PATH = (() => {
   const configured = process.env.QUIZ_DB_PATH?.trim();
   if (configured) {
@@ -112,6 +120,15 @@ function getDatabase() {
     );
     CREATE INDEX IF NOT EXISTS idx_quiz_governance_versions_quiz_created
       ON quiz_governance_versions(quiz_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS quiz_usage_stats (
+      quiz_id TEXT PRIMARY KEY,
+      start_count INTEGER NOT NULL DEFAULT 0,
+      completion_count INTEGER NOT NULL DEFAULT 0,
+      last_started_at TEXT,
+      last_completed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_quiz_usage_stats_starts
+      ON quiz_usage_stats(start_count DESC, last_started_at DESC);
   `);
 
   database = db;
@@ -383,5 +400,62 @@ export async function deleteGovernanceDataFromStore(quizId: string) {
 
 export async function purgeQuizDomainFromStore(quizId: string) {
   await deleteGovernanceDataFromStore(quizId);
+  getDatabase().prepare("DELETE FROM quiz_usage_stats WHERE quiz_id = ?").run(quizId);
   await deleteQuizFromStore(quizId);
+}
+
+export function recordQuizStartInStore(quizId: string, startedAt: string) {
+  getDatabase()
+    .prepare(
+      `
+        INSERT INTO quiz_usage_stats (quiz_id, start_count, completion_count, last_started_at)
+        VALUES (?, 1, 0, ?)
+        ON CONFLICT(quiz_id) DO UPDATE SET
+          start_count = quiz_usage_stats.start_count + 1,
+          last_started_at = excluded.last_started_at
+      `
+    )
+    .run(quizId, startedAt);
+}
+
+export function recordQuizCompletionInStore(quizId: string, completedAt: string) {
+  getDatabase()
+    .prepare(
+      `
+        INSERT INTO quiz_usage_stats (quiz_id, start_count, completion_count, last_completed_at)
+        VALUES (?, 0, 1, ?)
+        ON CONFLICT(quiz_id) DO UPDATE SET
+          completion_count = quiz_usage_stats.completion_count + 1,
+          last_completed_at = excluded.last_completed_at
+      `
+    )
+    .run(quizId, completedAt);
+}
+
+export async function listQuizUsageStatsFromStore(): Promise<QuizUsageStatsEntry[]> {
+  return (getDatabase()
+    .prepare(
+      `
+        SELECT quiz_id, start_count, completion_count, last_started_at, last_completed_at
+        FROM quiz_usage_stats
+      `
+    )
+    .all() as Array<{
+      quiz_id: string;
+      start_count: number;
+      completion_count: number;
+      last_started_at: string | null;
+      last_completed_at: string | null;
+    }>)
+    .map((row) => ({
+      quizId: row.quiz_id,
+      startsAllTime: row.start_count,
+      completionsAllTime: row.completion_count,
+      lastStartedAt: row.last_started_at,
+      lastCompletedAt: row.last_completed_at,
+    }));
+}
+
+export function resetQuizUsageStatsForTests() {
+  getDatabase().prepare("DELETE FROM quiz_usage_stats").run();
 }
