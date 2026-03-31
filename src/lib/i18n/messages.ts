@@ -413,7 +413,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "add.topic.existing": "Existing topics",
     "add.topic.existingHint": "Open a topic to browse and edit the quizzes already stored in the database.",
     "add.topic.searchPlaceholder": "Search existing topics by name or slug",
-    "add.topic.matchCount": "{{count}} topics matched",
+    "add.topic.matchCount": "{{count}} matches",
     "add.topic.quizCount": "{{count}} quizzes",
     "add.topic.imagesComplete": "Images complete",
     "add.topic.imagesMissing": "Missing images: {{count}}",
@@ -468,11 +468,16 @@ export const messages: Record<Locale, Record<string, string>> = {
     "add.quiz.correctOption": "Correct answer",
     "add.quiz.addOption": "Add option",
     "add.quiz.validation.title": "Add a player-facing title for this quiz.",
+    "add.quiz.validation.titleLength": "The title must be {{count}} characters or fewer.",
     "add.quiz.validation.questions": "Add at least one question.",
     "add.quiz.validation.maxQuestions": "A quiz can have at most {{count}} questions.",
     "add.quiz.validation.questionPrompt": "Question {{index}} needs a prompt.",
+    "add.quiz.validation.questionPromptLength":
+      "Question {{index}} must be {{count}} characters or fewer.",
     "add.quiz.validation.optionCount": "Question {{index}} needs at least two options.",
     "add.quiz.validation.optionText": "Question {{index}} is missing text for option {{option}}.",
+    "add.quiz.validation.optionTextLength":
+      "Question {{index}} option {{option}} must be {{count}} characters or fewer.",
     "add.quiz.validation.correctAnswer": "Question {{index}} needs a valid correct answer.",
     "add.preview.title": "Quiz summary",
     "add.preview.quizTitle": "Title:",
@@ -1008,7 +1013,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "add.topic.existing": "Temas existentes",
     "add.topic.existingHint": "Abra um tema para navegar e editar os quizzes já salvos no banco de dados.",
     "add.topic.searchPlaceholder": "Busque temas existentes por nome ou slug",
-    "add.topic.matchCount": "{{count}} temas encontrados",
+    "add.topic.matchCount": "{{count}} correspondências",
     "add.topic.quizCount": "{{count}} quizzes",
     "add.topic.imagesComplete": "Imagens completas",
     "add.topic.imagesMissing": "Imagens faltando: {{count}}",
@@ -1063,12 +1068,17 @@ export const messages: Record<Locale, Record<string, string>> = {
     "add.quiz.correctOption": "Resposta correta",
     "add.quiz.addOption": "Adicionar alternativa",
     "add.quiz.validation.title": "Adicione um título visível para este quiz.",
+    "add.quiz.validation.titleLength": "O título precisa ter no máximo {{count}} caracteres.",
     "add.quiz.validation.questions": "Adicione pelo menos uma pergunta.",
     "add.quiz.validation.maxQuestions": "Um quiz pode ter no máximo {{count}} perguntas.",
     "add.quiz.validation.questionPrompt": "A pergunta {{index}} precisa de enunciado.",
+    "add.quiz.validation.questionPromptLength":
+      "A pergunta {{index}} precisa ter no máximo {{count}} caracteres.",
     "add.quiz.validation.optionCount": "A pergunta {{index}} precisa de pelo menos duas alternativas.",
     "add.quiz.validation.optionText":
       "A pergunta {{index}} está sem texto na alternativa {{option}}.",
+    "add.quiz.validation.optionTextLength":
+      "A alternativa {{option}} da pergunta {{index}} precisa ter no máximo {{count}} caracteres.",
     "add.quiz.validation.correctAnswer":
       "A pergunta {{index}} precisa de uma resposta correta válida.",
     "add.preview.title": "Resumo do quiz",

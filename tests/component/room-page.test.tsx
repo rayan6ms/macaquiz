@@ -623,6 +623,58 @@ describe("RoomPage", () => {
     expect(screen.getByText("Team #2: Team B - 150 pts")).toBeInTheDocument();
   });
 
+  it("uses the emitted leaderboard snapshot during reveal", async () => {
+    const room = (roomHarness.buildRoom as typeof buildRoom)({
+      game: createGameState({
+        phase: "reveal",
+        phaseChangeId: 4,
+        correctOptionId: "A",
+        question: {
+          id: "q1",
+          prompt: "Which macaw is blue?",
+          options: [
+            { id: "A", text: "Hyacinth" },
+            { id: "B", text: "Scarlet" },
+          ],
+        },
+        scores: {
+          "host-1": 120,
+          "player-1": 90,
+        },
+      }),
+    });
+
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      room,
+      playerId: "player-1",
+      answerResult: {
+        correctKey: "A",
+        yourChoice: "A",
+        pointsEarned: 50,
+        isCorrect: true,
+      },
+      leaderboard: {
+        topN: [
+          { playerId: "player-1", nickname: "Player One", score: 140 },
+          { playerId: "host-1", nickname: "Host", score: 120 },
+        ],
+        full: [
+          { playerId: "player-1", nickname: "Player One", score: 140 },
+          { playerId: "host-1", nickname: "Host", score: 120 },
+        ],
+        you: { rank: 1, score: 140 },
+        teamTopN: [],
+        yourTeam: null,
+      },
+    });
+
+    await renderRoomPage();
+
+    expect(screen.getByRole("heading", { level: 2, name: "Reveal" })).toBeInTheDocument();
+    expect(screen.getByText("Your rank: #1 - 140 points")).toBeInTheDocument();
+    expect(screen.getByText("140")).toBeInTheDocument();
+  });
+
   it("renders room-not-found and game error states", async () => {
     roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
       room: null,

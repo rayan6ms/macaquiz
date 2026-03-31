@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
-import Database from "better-sqlite3";
+import { createRequire } from "module";
 
 export type UserReportKind = "feedback" | "issue";
 export type IncidentSource = "server" | "client";
@@ -81,48 +81,133 @@ export const OPS_DB_PATH = (() => {
   return path.join(/* turbopackIgnore: true */ process.cwd(), "data", defaultFileName);
 })();
 
-let database: Database.Database | null = null;
+const require = createRequire(import.meta.url);
+const memoryReports: UserReportRecord[] = [];
+const memoryIncidents: IncidentRecord[] = [];
+
+let database: import("better-sqlite3").Database | null = null;
+let databaseFactory: typeof import("better-sqlite3") | null | undefined;
+let databaseFailureLogged = false;
+
+function logDatabaseFailureOnce(error: unknown) {
+  if (databaseFailureLogged) return;
+  databaseFailureLogged = true;
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(
+    `[reporting-store] better-sqlite3 unavailable, using in-memory reporting fallback. ${message}`
+  );
+}
+
+function getDatabaseFactory() {
+  if (databaseFactory !== undefined) return databaseFactory;
+
+  try {
+    databaseFactory = require("better-sqlite3") as typeof import("better-sqlite3");
+  } catch (error) {
+    databaseFactory = null;
+    logDatabaseFailureOnce(error);
+  }
+
+  return databaseFactory;
+}
 
 function getDatabase() {
   if (database) return database;
 
-  fs.mkdirSync(path.dirname(OPS_DB_PATH), { recursive: true });
+  const Database = getDatabaseFactory();
+  if (!Database) return null;
 
-  const db = new Database(OPS_DB_PATH);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA synchronous = NORMAL;
-    PRAGMA busy_timeout = 5000;
-    CREATE TABLE IF NOT EXISTS user_reports (
-      id TEXT PRIMARY KEY,
-      kind TEXT NOT NULL,
-      message TEXT NOT NULL,
-      page_path TEXT,
-      locale TEXT,
-      user_agent TEXT,
-      created_at TEXT NOT NULL,
-      metadata_json TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_user_reports_kind_created
-      ON user_reports(kind, created_at DESC);
-    CREATE TABLE IF NOT EXISTS incident_logs (
-      id TEXT PRIMARY KEY,
-      source TEXT NOT NULL,
-      event TEXT NOT NULL,
-      message TEXT NOT NULL,
-      page_path TEXT,
-      user_agent TEXT,
-      created_at TEXT NOT NULL,
-      context_json TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_incident_logs_created
-      ON incident_logs(created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_incident_logs_source_created
-      ON incident_logs(source, created_at DESC);
-  `);
+  try {
+    fs.mkdirSync(path.dirname(OPS_DB_PATH), { recursive: true });
 
-  database = db;
-  return db;
+    const db = new Database(OPS_DB_PATH);
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS user_reports (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        message TEXT NOT NULL,
+        page_path TEXT,
+        locale TEXT,
+        user_agent TEXT,
+        created_at TEXT NOT NULL,
+        metadata_json TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_reports_kind_created
+        ON user_reports(kind, created_at DESC);
+      CREATE TABLE IF NOT EXISTS incident_logs (
+        id TEXT PRIMARY KEY,
+        source TEXT NOT NULL,
+        event TEXT NOT NULL,
+        message TEXT NOT NULL,
+        page_path TEXT,
+        user_agent TEXT,
+        created_at TEXT NOT NULL,
+        context_json TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_incident_logs_created
+        ON incident_logs(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_incident_logs_source_created
+        ON incident_logs(source, created_at DESC);
+    `);
+
+    database = db;
+    return db;
+  } catch (error) {
+    databaseFactory = null;
+    logDatabaseFailureOnce(error);
+    return null;
+  }
+}
+
+function buildMemoryDashboardSnapshot(options?: {
+  reportLimit?: number;
+  incidentLimit?: number;
+}): ReportingDashboardSnapshot {
+  const reportLimit = Math.max(1, Math.min(options?.reportLimit ?? 30, 200));
+  const incidentLimit = Math.max(1, Math.min(options?.incidentLimit ?? 50, 200));
+  const feedback = memoryReports
+    .filter((record) => record.kind === "feedback")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, reportLimit)
+    .map((record) => structuredClone(record));
+  const issues = memoryReports
+    .filter((record) => record.kind === "issue")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, reportLimit)
+    .map((record) => structuredClone(record));
+  const incidents = memoryIncidents
+    .slice()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, incidentLimit)
+    .map((record) => structuredClone(record));
+  const latestReportAt =
+    memoryReports.length > 0
+      ? memoryReports.reduce((latest, record) =>
+          record.createdAt > latest ? record.createdAt : latest
+        , memoryReports[0]!.createdAt)
+      : null;
+  const latestIncidentAt =
+    memoryIncidents.length > 0
+      ? memoryIncidents.reduce((latest, record) =>
+          record.createdAt > latest ? record.createdAt : latest
+        , memoryIncidents[0]!.createdAt)
+      : null;
+
+  return {
+    summary: {
+      feedbackCount: memoryReports.filter((record) => record.kind === "feedback").length,
+      issueCount: memoryReports.filter((record) => record.kind === "issue").length,
+      incidentCount: memoryIncidents.length,
+      latestReportAt,
+      latestIncidentAt,
+    },
+    feedback,
+    issues,
+    incidents,
+  };
 }
 
 function safeJsonParse<T>(input: string, fallback: T): T {
@@ -256,31 +341,35 @@ export function createUserReport(input: {
     metadata: normalizeRecord(input.metadata),
   };
 
-  getDatabase()
-    .prepare(
-      `
-        INSERT INTO user_reports (
-          id,
-          kind,
-          message,
-          page_path,
-          locale,
-          user_agent,
-          created_at,
-          metadata_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `
-    )
-    .run(
-      record.id,
-      record.kind,
-      record.message,
-      record.pagePath,
-      record.locale,
-      record.userAgent,
-      record.createdAt,
-      JSON.stringify(record.metadata)
-    );
+  const db = getDatabase();
+  if (!db) {
+    memoryReports.push(structuredClone(record));
+    return record;
+  }
+
+  db.prepare(
+    `
+      INSERT INTO user_reports (
+        id,
+        kind,
+        message,
+        page_path,
+        locale,
+        user_agent,
+        created_at,
+        metadata_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `
+  ).run(
+    record.id,
+    record.kind,
+    record.message,
+    record.pagePath,
+    record.locale,
+    record.userAgent,
+    record.createdAt,
+    JSON.stringify(record.metadata)
+  );
 
   return record;
 }
@@ -321,31 +410,35 @@ export function recordIncident(input: {
     context: normalizedContext,
   };
 
-  getDatabase()
-    .prepare(
-      `
-        INSERT INTO incident_logs (
-          id,
-          source,
-          event,
-          message,
-          page_path,
-          user_agent,
-          created_at,
-          context_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `
-    )
-    .run(
-      record.id,
-      record.source,
-      record.event,
-      record.message,
-      record.pagePath,
-      record.userAgent,
-      record.createdAt,
-      JSON.stringify(record.context)
-    );
+  const db = getDatabase();
+  if (!db) {
+    memoryIncidents.push(structuredClone(record));
+    return record;
+  }
+
+  db.prepare(
+    `
+      INSERT INTO incident_logs (
+        id,
+        source,
+        event,
+        message,
+        page_path,
+        user_agent,
+        created_at,
+        context_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `
+  ).run(
+    record.id,
+    record.source,
+    record.event,
+    record.message,
+    record.pagePath,
+    record.userAgent,
+    record.createdAt,
+    JSON.stringify(record.context)
+  );
 
   return record;
 }
@@ -355,6 +448,9 @@ export function getReportingDashboardSnapshot(options?: {
   incidentLimit?: number;
 }): ReportingDashboardSnapshot {
   const db = getDatabase();
+  if (!db) {
+    return buildMemoryDashboardSnapshot(options);
+  }
   const reportLimit = Math.max(1, Math.min(options?.reportLimit ?? 30, 200));
   const incidentLimit = Math.max(1, Math.min(options?.incidentLimit ?? 50, 200));
 
@@ -447,6 +543,10 @@ export function getReportingDashboardSnapshot(options?: {
 
 export function resetReportingStoreForTests() {
   const db = getDatabase();
-  db.prepare("DELETE FROM user_reports").run();
-  db.prepare("DELETE FROM incident_logs").run();
+  if (db) {
+    db.prepare("DELETE FROM user_reports").run();
+    db.prepare("DELETE FROM incident_logs").run();
+  }
+  memoryReports.length = 0;
+  memoryIncidents.length = 0;
 }

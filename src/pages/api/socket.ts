@@ -527,6 +527,7 @@ async function emitPhaseIfChanged(
   });
   if (roomState.game.phase === "reveal") {
     await emitAnswerResults(io, roomCode);
+    await emitLeaderboardUpdate(io, roomCode, roomState);
   } else if (roomState.game.phase === "leaderboard") {
     await emitLeaderboardUpdate(io, roomCode, roomState);
   } else if (roomState.game.phase === "finished") {

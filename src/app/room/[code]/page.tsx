@@ -622,6 +622,17 @@ export default function RoomPage() {
       .sort((a, b) => b.score - a.score);
   }, [room]);
 
+  const rankedPlayers = useMemo(
+    () =>
+      state.leaderboard?.full?.map((entry) => ({
+        id: entry.playerId,
+        nickname: entry.nickname,
+        avatar: entry.avatar,
+        score: entry.score,
+      })) ?? scoreboard,
+    [scoreboard, state.leaderboard?.full]
+  );
+
   useEffect(() => {
     if (!hostNotice) return;
     const timer = window.setTimeout(() => setHostNotice(null), 5000);
@@ -637,7 +648,7 @@ export default function RoomPage() {
   useEffect(() => {
     if (!room || !state.playerId) return;
     if (!["reveal", "leaderboard"].includes(room.game.phase)) return;
-    const currentRankIndex = scoreboard.findIndex((entry) => entry.id === state.playerId);
+    const currentRankIndex = rankedPlayers.findIndex((entry) => entry.id === state.playerId);
     if (currentRankIndex < 0) return;
     const currentRank = currentRankIndex + 1;
     const previous = previousRank.current;
@@ -664,7 +675,7 @@ export default function RoomPage() {
     if (room.game.phase === "leaderboard") {
       previousRank.current = currentRank;
     }
-  }, [room, scoreboard, state.playerId, t, playSfx]);
+  }, [room, rankedPlayers, state.playerId, t, playSfx]);
 
   useEffect(() => {
     if (!room) return;
@@ -938,7 +949,7 @@ export default function RoomPage() {
 
   const leaderboardEntries =
     state.leaderboard?.full ??
-    scoreboard.map((entry) => ({
+    rankedPlayers.map((entry) => ({
       playerId: entry.id,
       nickname: entry.nickname,
       avatar: entry.avatar,
@@ -948,12 +959,12 @@ export default function RoomPage() {
   const yourRank =
     state.leaderboard?.you?.rank ??
     (state.playerId
-      ? scoreboard.findIndex((entry) => entry.id === state.playerId) + 1
+      ? rankedPlayers.findIndex((entry) => entry.id === state.playerId) + 1
       : 0);
   const yourScore =
     state.leaderboard?.you?.score ??
     (state.playerId
-      ? scoreboard.find((entry) => entry.id === state.playerId)?.score ?? 0
+      ? rankedPlayers.find((entry) => entry.id === state.playerId)?.score ?? 0
       : 0);
 
   const waitingForNextQuestion = Boolean(

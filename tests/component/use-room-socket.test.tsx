@@ -198,7 +198,7 @@ describe("useRoomSocket", () => {
     expect(result.current.state.timeRemainingMs).toBe(15000);
     expect(result.current.state.yourAnswer).toBe("B");
     expect(result.current.state.answerResult).toBeNull();
-    expect(result.current.state.leaderboard).toEqual(leaderboardPayload);
+    expect(result.current.state.leaderboard).toBeNull();
     expect(result.current.me?.id).toBe("player-1");
 
     const countdownRoom = createRoomState({

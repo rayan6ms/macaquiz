@@ -1,11 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+} from "react";
 import { FiImage, FiPlus, FiTrash2 } from "react-icons/fi";
 import Button from "../../components/ui/Button";
 import { useI18n } from "../../lib/i18n/provider";
-import { MAX_QUIZ_QUESTIONS } from "../../lib/quizzes/validate";
+import {
+  MAX_OPTION_TEXT_LENGTH,
+  MAX_QUESTION_PROMPT_LENGTH,
+  MAX_QUIZ_QUESTIONS,
+  MAX_QUIZ_TITLE_LENGTH,
+} from "../../lib/quizzes/validate";
 import QuestionImage from "../components/QuestionImage";
 import { isSlug, slugify } from "../lib/slug";
 
@@ -202,6 +214,37 @@ function normalizeQuizPayload(quiz: ParsedQuiz | null | undefined): ParsedQuiz {
 function actorLabel(actor: string | null | undefined) {
   if (!actor) return "—";
   return actor.replace(/^account:/, "").replace(/^machine:/, "");
+}
+
+type AutoResizeTextareaProps = ComponentPropsWithoutRef<"textarea"> & {
+  minHeight?: number;
+};
+
+function AutoResizeTextarea({
+  className,
+  minHeight = 96,
+  style,
+  value,
+  ...props
+}: AutoResizeTextareaProps) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    node.style.height = "0px";
+    node.style.height = `${Math.max(minHeight, node.scrollHeight)}px`;
+  }, [minHeight, value]);
+
+  return (
+    <textarea
+      {...props}
+      ref={ref}
+      value={value}
+      className={className}
+      style={style}
+    />
+  );
 }
 
 export default function StudioPageClient() {
@@ -708,6 +751,13 @@ export default function StudioPageClient() {
     if (!quizTitle.trim()) {
       issues.push(t("add.quiz.validation.title"));
     }
+    if (quizTitle.length > MAX_QUIZ_TITLE_LENGTH) {
+      issues.push(
+        t("add.quiz.validation.titleLength", {
+          count: MAX_QUIZ_TITLE_LENGTH,
+        })
+      );
+    }
 
     if (!quizData.questions.length) {
       issues.push(t("add.quiz.validation.questions"));
@@ -726,6 +776,14 @@ export default function StudioPageClient() {
       if (!question.title.trim()) {
         issues.push(t("add.quiz.validation.questionPrompt", { index: index + 1 }));
       }
+      if (question.title.length > MAX_QUESTION_PROMPT_LENGTH) {
+        issues.push(
+          t("add.quiz.validation.questionPromptLength", {
+            index: index + 1,
+            count: MAX_QUESTION_PROMPT_LENGTH,
+          })
+        );
+      }
 
       const optionEntries = Object.entries(question.options);
       if (optionEntries.length < 2) {
@@ -738,6 +796,15 @@ export default function StudioPageClient() {
             t("add.quiz.validation.optionText", {
               index: index + 1,
               option: optionId,
+            })
+          );
+        }
+        if (value.length > MAX_OPTION_TEXT_LENGTH) {
+          issues.push(
+            t("add.quiz.validation.optionTextLength", {
+              index: index + 1,
+              option: optionId,
+              count: MAX_OPTION_TEXT_LENGTH,
             })
           );
         }
@@ -1061,7 +1128,7 @@ export default function StudioPageClient() {
                     <p className="text-sm font-semibold text-slate-900">{t("add.topic.existing")}</p>
                     <p className="mt-1 text-sm text-slate-500">{t("add.topic.existingHint")}</p>
                   </div>
-                  <div className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                  <div className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
                     {t("add.topic.matchCount", { count: filteredTopics.length })}
                   </div>
                 </div>
@@ -1234,7 +1301,7 @@ export default function StudioPageClient() {
               </div>
             ) : null}
 
-            <div className="mt-6 grid gap-5 xl:grid-cols-[1.4fr_0.8fr]">
+            <div className="mt-6 space-y-5">
               <div className="space-y-5">
                 {quizMode === "existing" ? (
                   <div className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-sm shadow-slate-900/5">
@@ -1414,10 +1481,14 @@ export default function StudioPageClient() {
                         setQuizTitle(nextTitle);
                         setQuizData((prev) => ({ ...prev, title: nextTitle }));
                       }}
+                      maxLength={MAX_QUIZ_TITLE_LENGTH}
                       placeholder={t("add.quiz.titlePlaceholder")}
                       className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
                     />
                   </label>
+                  <div className="mt-2 text-xs text-slate-500">
+                    {quizTitle.length} / {MAX_QUIZ_TITLE_LENGTH}
+                  </div>
 
                   <div className="mt-3 text-xs font-medium text-slate-500">
                     {t("add.slug")}{" "}
@@ -1546,29 +1617,12 @@ export default function StudioPageClient() {
                             key={`${activeQuestion.id}-${activeQuestionIndex}`}
                             className="rounded-[28px] border border-slate-200 bg-slate-50/80 p-4"
                           >
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                              <div className="min-w-0 flex-1">
-                                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                                  {t("add.images.questionLabel", {
-                                    index: activeQuestionIndex + 1,
-                                    id: activeQuestion.id,
-                                  })}
-                                </div>
-                                <label className="mt-3 block text-sm font-semibold text-slate-700">
-                                  {t("add.quiz.questionPrompt")}
-                                  <textarea
-                                    value={activeQuestion.title}
-                                    rows={3}
-                                    onChange={(event) =>
-                                      updateQuestion(activeQuestionIndex, (current) => ({
-                                        ...current,
-                                        title: event.target.value,
-                                      }))
-                                    }
-                                    placeholder={t("add.quiz.questionPromptPlaceholder")}
-                                    className="mt-2 block w-full resize-y rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
-                                  />
-                                </label>
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                                {t("add.images.questionLabel", {
+                                  index: activeQuestionIndex + 1,
+                                  id: activeQuestion.id,
+                                })}
                               </div>
                               <Button
                                 type="button"
@@ -1582,7 +1636,28 @@ export default function StudioPageClient() {
                               </Button>
                             </div>
 
-                            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                            <label className="mt-4 block text-sm font-semibold text-slate-700">
+                              {t("add.quiz.questionPrompt")}
+                              <AutoResizeTextarea
+                                value={activeQuestion.title}
+                                rows={3}
+                                minHeight={128}
+                                maxLength={MAX_QUESTION_PROMPT_LENGTH}
+                                onChange={(event) =>
+                                  updateQuestion(activeQuestionIndex, (current) => ({
+                                    ...current,
+                                    title: event.target.value,
+                                  }))
+                                }
+                                placeholder={t("add.quiz.questionPromptPlaceholder")}
+                                className="mt-2 block w-full resize-none overflow-hidden rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
+                              />
+                            </label>
+                            <div className="mt-2 text-right text-xs text-slate-500">
+                              {activeQuestion.title.length} / {MAX_QUESTION_PROMPT_LENGTH}
+                            </div>
+
+                            <div className="mt-4 grid gap-3 xl:grid-cols-2">
                               {optionEntries.map(([optionId, value]) => (
                                 <div
                                   key={optionId}
@@ -1602,8 +1677,11 @@ export default function StudioPageClient() {
                                       {t("add.quiz.removeOption")}
                                     </button>
                                   </div>
-                                  <input
+                                  <AutoResizeTextarea
                                     value={value}
+                                    rows={2}
+                                    minHeight={84}
+                                    maxLength={MAX_OPTION_TEXT_LENGTH}
                                     onChange={(event) =>
                                       updateQuestion(activeQuestionIndex, (current) => ({
                                         ...current,
@@ -1616,8 +1694,11 @@ export default function StudioPageClient() {
                                     placeholder={t("add.quiz.optionPlaceholder", {
                                       option: optionId,
                                     })}
-                                    className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
+                                    className="mt-2 w-full resize-none overflow-hidden rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-300 focus:ring-2 focus:ring-sky-100"
                                   />
+                                  <div className="mt-2 text-right text-[11px] text-slate-500">
+                                    {value.length} / {MAX_OPTION_TEXT_LENGTH}
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -2021,7 +2102,7 @@ export default function StudioPageClient() {
                 ) : null}
               </div>
 
-              <aside className="space-y-5">
+              <div className="grid gap-5 lg:grid-cols-2">
                 <div className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-sm shadow-slate-900/5">
                   <div className="text-sm font-semibold text-slate-900">{t("add.preview.title")}</div>
                   <div className="mt-4 space-y-3 text-sm text-slate-600">
@@ -2079,7 +2160,7 @@ export default function StudioPageClient() {
                   </div>
                   <p className="mt-2 text-sm text-slate-600">{t("add.preview.nextStepBody")}</p>
                 </div>
-              </aside>
+              </div>
             </div>
 
             <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">

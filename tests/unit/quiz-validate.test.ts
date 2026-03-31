@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { validateQuiz } from "../../src/lib/quizzes/validate";
+import {
+  MAX_OPTION_TEXT_LENGTH,
+  MAX_QUESTION_PROMPT_LENGTH,
+  MAX_QUIZ_TITLE_LENGTH,
+  validateQuiz,
+} from "../../src/lib/quizzes/validate";
 import { createQuiz, createQuizOption, createQuizQuestion } from "../factories/quiz";
 
 describe("validateQuiz", () => {
@@ -101,6 +106,34 @@ describe("validateQuiz", () => {
     expect(result.ok).toBe(false);
     expect(result.ok ? [] : result.errors).toContain(
       "Question question-1 has image path outside /images/quizzes/."
+    );
+  });
+
+  it("rejects titles and texts that exceed the editor limits", () => {
+    const result = validateQuiz(
+      createQuiz({
+        title: "T".repeat(MAX_QUIZ_TITLE_LENGTH + 1),
+        questions: [
+          createQuizQuestion({
+            id: "question-1",
+            prompt: "P".repeat(MAX_QUESTION_PROMPT_LENGTH + 1),
+            options: [
+              createQuizOption({ id: "A", text: "A".repeat(MAX_OPTION_TEXT_LENGTH + 1) }),
+              createQuizOption({ id: "B", text: "Option B" }),
+            ],
+            correctOptionId: "B",
+          }),
+        ],
+      })
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? [] : result.errors).toEqual(
+      expect.arrayContaining([
+        `Quiz title must be at most ${MAX_QUIZ_TITLE_LENGTH} characters.`,
+        `Question question-1 prompt must be at most ${MAX_QUESTION_PROMPT_LENGTH} characters.`,
+        `Question question-1 option A must be at most ${MAX_OPTION_TEXT_LENGTH} characters.`,
+      ])
     );
   });
 });

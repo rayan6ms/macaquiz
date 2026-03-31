@@ -5,6 +5,20 @@ export type QuizValidationResult =
   | { ok: false; errors: string[] };
 
 export const MAX_QUIZ_QUESTIONS = 20;
+export const MAX_QUIZ_TITLE_LENGTH = 160;
+export const MAX_QUESTION_PROMPT_LENGTH = 280;
+export const MAX_OPTION_TEXT_LENGTH = 220;
+
+function pushLengthError(
+  errors: string[],
+  label: string,
+  value: string | null | undefined,
+  maxLength: number
+) {
+  if ((value?.length ?? 0) > maxLength) {
+    errors.push(`${label} must be at most ${maxLength} characters.`);
+  }
+}
 
 export function validateQuiz(quiz: QuizV2): QuizValidationResult {
   const errors: string[] = [];
@@ -16,6 +30,7 @@ export function validateQuiz(quiz: QuizV2): QuizValidationResult {
   if (!quiz.title?.trim()) {
     errors.push("Quiz title is required.");
   }
+  pushLengthError(errors, "Quiz title", quiz.title, MAX_QUIZ_TITLE_LENGTH);
 
   if (quiz.version !== 2) {
     errors.push("Quiz version must be 2.");
@@ -38,6 +53,12 @@ export function validateQuiz(quiz: QuizV2): QuizValidationResult {
     if (!question.prompt?.trim()) {
       errors.push(`Question ${question.id || index} missing prompt.`);
     }
+    pushLengthError(
+      errors,
+      `Question ${question.id || index} prompt`,
+      question.prompt,
+      MAX_QUESTION_PROMPT_LENGTH
+    );
 
     const optionIds = new Set<string>();
     if (!Array.isArray(question.options) || question.options.length === 0) {
@@ -58,6 +79,12 @@ export function validateQuiz(quiz: QuizV2): QuizValidationResult {
             `Question ${question.id || index} option ${option.id} is missing text.`
           );
         }
+        pushLengthError(
+          errors,
+          `Question ${question.id || index} option ${option.id}`,
+          option.text,
+          MAX_OPTION_TEXT_LENGTH
+        );
       }
     }
 

@@ -129,8 +129,9 @@ export function useRoomSocket(code: string) {
             payload.room.game.phase === "question");
         const shouldResetLeaderboard =
           phaseChanged &&
-          (payload.room.game.phase === "leaderboard" ||
-            payload.room.game.phase === "finished");
+          (payload.room.game.phase === "countdown" ||
+            payload.room.game.phase === "question" ||
+            payload.room.game.phase === "locked");
         const isAnswered = payload.room.game.answeredBy.includes(
           playerIdRef.current ?? ""
         );
