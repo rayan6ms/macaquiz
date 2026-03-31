@@ -360,6 +360,27 @@ describe("socket integration", () => {
     }
   });
 
+  it("dedupes retried room:create requests that reuse the same request id", async () => {
+    const host = await connectClient();
+    await auth(host);
+
+    const first = await emitAck<RoomAck>(host, "room:create", {
+      nickname: "Host",
+      requestId: "req-1",
+    });
+    const second = await emitAck<RoomAck>(host, "room:create", {
+      nickname: "Host",
+      requestId: "req-1",
+    });
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+
+    expect(second.room.code).toBe(first.room.code);
+    expect(await roomStore.listRoomCodes()).toHaveLength(1);
+  });
+
   it("temporarily locks room join after repeated invalid room code attempts", async () => {
     const player = await connectClient();
     await auth(player);

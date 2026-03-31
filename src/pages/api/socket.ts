@@ -137,6 +137,10 @@ const ROOM_TICK_OVERLOAD_MIN_INTERVAL_MS = Math.max(
   ROOM_TICK_COALESCE_MS,
   Number.parseInt(process.env.ROOM_TICK_OVERLOAD_MIN_INTERVAL_MS ?? "350", 10)
 );
+const ROOM_CREATE_REQUEST_TTL_MS = Number.parseInt(
+  process.env.ROOM_CREATE_REQUEST_TTL_MS ?? "30000",
+  10
+);
 const schedulerId = `scheduler-${randomUUID()}`;
 const roomSocketTracker = createRoomSocketTracker();
 
@@ -749,6 +753,7 @@ function handleLeave(
 }
 
 let ticker: NodeJS.Timeout | null = null;
+const roomCreateRequestTracker = new Map<string, Promise<RoomAck>>();
 const phaseTracker = new Map<string, number>();
 const playersTracker = new Map<string, string>();
 const roomEmissionQueue = new Map<
@@ -779,6 +784,22 @@ const roomTickMeta = new Map<
   }
 >();
 let nextTickExpectedAt: number | null = null;
+
+function roomCreateRequestKey(playerToken: string, requestId: string) {
+  return `${playerToken}:${requestId}`;
+}
+
+function rememberRoomCreateAttempt(key: string, promise: Promise<RoomAck>) {
+  roomCreateRequestTracker.set(key, promise);
+  void promise.finally(() => {
+    setTimeout(() => {
+      if (roomCreateRequestTracker.get(key) === promise) {
+        roomCreateRequestTracker.delete(key);
+      }
+    }, ROOM_CREATE_REQUEST_TTL_MS);
+  });
+  return promise;
+}
 
 function ensureTicker(io: IOServer<ClientToServerEvents, ServerToClientEvents>) {
   if (process.env.DISABLE_SOCKET_TICKER === "1") return;
@@ -1060,8 +1081,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
       });
 
       onTrackedEvent(socket, "room:create", async (payload, ack) => {
-        handleLeave(io, socket);
-
         const auth = requireAuth(socket);
         if (!auth) {
           emitAndAckRoomError(
@@ -1092,9 +1111,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
           return;
         }
 
-        const result = await createRoom(auth.playerToken, payload?.nickname ?? "Host", {
-          asSpectator: Boolean(payload?.asSpectator),
-        });
+        const requestId = payload?.requestId?.trim();
+        const requestKey = requestId ? roomCreateRequestKey(auth.playerToken, requestId) : null;
+        const existingAttempt = requestKey ? roomCreateRequestTracker.get(requestKey) : null;
+
+        if (!existingAttempt) {
+          handleLeave(io, socket);
+        }
+
+        const result = existingAttempt
+          ? await existingAttempt
+          : requestKey
+            ? await rememberRoomCreateAttempt(
+              requestKey,
+              createRoom(auth.playerToken, payload?.nickname ?? "Host", {
+                asSpectator: Boolean(payload?.asSpectator),
+              })
+            )
+            : await createRoom(auth.playerToken, payload?.nickname ?? "Host", {
+              asSpectator: Boolean(payload?.asSpectator),
+            });
         if (!result.ok) {
           emitAndAckRoomError(socket, ack, result.error, "room:create");
           return;

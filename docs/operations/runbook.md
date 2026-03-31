@@ -25,7 +25,7 @@ This runbook covers runtime health checks, incident triage, and recovery steps f
   - quiz catalog table
   - governance record table
   - immutable governance version table
-- Runtime access uses `bun:sqlite` on Bun and `node:sqlite` on Node 24+.
+- Runtime access uses `node:sqlite` on Node 24+.
 - Lifecycle states:
   - `draft` -> `in_review` -> `published` -> `archived`
   - allowed rollback target: any previous immutable version

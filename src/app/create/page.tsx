@@ -15,6 +15,51 @@ import Card from "../../components/ui/Card";
 import { useI18n } from "../../lib/i18n/provider";
 import { useUiPreferences } from "../../lib/preferences/provider";
 
+const ROOM_CREATE_TIMEOUT_MS = 5_000;
+const ROOM_CREATE_MAX_ATTEMPTS = 2;
+const ROOM_CREATE_TIMEOUT_ERROR = "ROOM_CREATE_TIMEOUT";
+
+function createRequestId() {
+  if (typeof window !== "undefined" && window.crypto?.randomUUID) {
+    return window.crypto.randomUUID();
+  }
+  return `room-create-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+type ConnectedSocket = Awaited<ReturnType<typeof connectSocket>>;
+
+function emitCreateRoom(
+  socket: ConnectedSocket,
+  nickname: string,
+  requestId: string
+) {
+  return new Promise<{ code: string } | RoomAck>((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      settled = true;
+      clearTimeout(timeoutId);
+      socket.off("room:created", handleCreated);
+    };
+    const handleCreated = (payload: { code: string }) => {
+      if (settled || !payload.code) return;
+      cleanup();
+      resolve({ code: payload.code });
+    };
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      cleanup();
+      reject(new Error(ROOM_CREATE_TIMEOUT_ERROR));
+    }, ROOM_CREATE_TIMEOUT_MS);
+
+    socket.on("room:created", handleCreated);
+    socket.emit("room:create", { nickname, requestId }, (res: RoomAck) => {
+      if (settled) return;
+      cleanup();
+      resolve(res);
+    });
+  });
+}
+
 export default function CreatePage() {
   const router = useRouter();
   const { pushToast } = useToast();
@@ -37,23 +82,48 @@ export default function CreatePage() {
 
     setLoading(true);
     try {
-      const s = await connectSocket({ nickname: name });
-      s.emit("room:create", { nickname: name }, (res: RoomAck) => {
-        setLoading(false);
-        if (!res.ok) {
-          setError(res.error.message);
-          pushToast(res.error.message, "error");
+      const requestId = createRequestId();
+
+      for (let attempt = 0; attempt < ROOM_CREATE_MAX_ATTEMPTS; attempt += 1) {
+        const socket = await connectSocket({ nickname: name });
+
+        try {
+          const result = await emitCreateRoom(socket, name, requestId);
+          const roomCode = "code" in result ? result.code : result.ok ? result.room.code : null;
+
+          if (!roomCode) {
+            if ("ok" in result && !result.ok) {
+              setError(result.error.message);
+              pushToast(result.error.message, "error");
+              return;
+            }
+            break;
+          }
+
+          setStoredRoomCode(roomCode);
+          pushToast(t("create.success"), "success");
+          router.push(`/room/${roomCode}?host=1`);
           return;
+        } catch (err) {
+          const isTimeout =
+            err instanceof Error && err.message === ROOM_CREATE_TIMEOUT_ERROR;
+          if (isTimeout && attempt + 1 < ROOM_CREATE_MAX_ATTEMPTS) {
+            continue;
+          }
+          throw err;
         }
-        setStoredRoomCode(res.room.code);
-        pushToast(t("create.success"), "success");
-        router.push(`/room/${res.room.code}?host=1`);
-      });
+      }
+
+      throw new Error(ROOM_CREATE_TIMEOUT_ERROR);
     } catch (err) {
-      setLoading(false);
-      const message = err instanceof Error ? err.message : t("create.error.connectionFailed");
+      const message =
+        err instanceof Error && err.message !== ROOM_CREATE_TIMEOUT_ERROR
+          ? err.message
+          : t("create.error.connectionFailed");
       setError(message);
       pushToast(message, "error");
+    } finally {
+      setLoading(false);
     }
   }
 

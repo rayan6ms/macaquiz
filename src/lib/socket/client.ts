@@ -93,6 +93,18 @@ export function getSocket() {
       }
     });
 
+    socket.on("room:created", (payload) => {
+      if (payload.code) {
+        setStoredRoomCode(payload.code);
+      }
+    });
+
+    socket.on("room:joined", (payload) => {
+      if (payload.code) {
+        setStoredRoomCode(payload.code);
+      }
+    });
+
     socket.on("connect", () => {
       void requestAuth();
     });

@@ -211,6 +211,12 @@ export function useRoomSocket(code: string) {
     state.room?.hostId && state.playerId && state.room.hostId === state.playerId
   );
 
+  const applyRoomAck = useCallback((res: RoomAck) => {
+    if (!res.ok) return res;
+    setState((prev) => ({ ...prev, room: res.room }));
+    return res;
+  }, []);
+
   const joinRoom = useCallback(
     async (nickname: string, options?: { inviteCode?: string; asSpectator?: boolean }) => {
       const trimmed = nickname.trim();
@@ -283,30 +289,30 @@ export function useRoomSocket(code: string) {
     async (playerId: string) => {
       const s = getSocket();
       return new Promise<RoomAck>((resolve) => {
-        s.emit("room:kick", { code, playerId }, resolve);
+        s.emit("room:kick", { code, playerId }, (res) => resolve(applyRoomAck(res)));
       });
     },
-    [code]
+    [applyRoomAck, code]
   );
 
   const banPlayer = useCallback(
     async (playerId: string) => {
       const s = getSocket();
       return new Promise<RoomAck>((resolve) => {
-        s.emit("room:ban", { code, playerId }, resolve);
+        s.emit("room:ban", { code, playerId }, (res) => resolve(applyRoomAck(res)));
       });
     },
-    [code]
+    [applyRoomAck, code]
   );
 
   const selectQuiz = useCallback(
     async (quizId: string) => {
       const s = getSocket();
       return new Promise<RoomAck>((resolve) => {
-        s.emit("quiz:select", { code, quizId }, resolve);
+        s.emit("quiz:select", { code, quizId }, (res) => resolve(applyRoomAck(res)));
       });
     },
-    [code]
+    [applyRoomAck, code]
   );
 
   const updateSettings = useCallback(
@@ -339,28 +345,30 @@ export function useRoomSocket(code: string) {
     async (playerId: string, approve: boolean) => {
       const s = getSocket();
       return new Promise<RoomAck>((resolve) => {
-        s.emit("room:reviewJoinRequest", { code, playerId, approve }, resolve);
+        s.emit("room:reviewJoinRequest", { code, playerId, approve }, (res) =>
+          resolve(applyRoomAck(res))
+        );
       });
     },
-    [code]
+    [applyRoomAck, code]
   );
 
   const assignTeam = useCallback(
     async (playerId: string, teamId: TeamId | null) => {
       const s = getSocket();
       return new Promise<RoomAck>((resolve) => {
-        s.emit("team:assign", { code, playerId, teamId }, resolve);
+        s.emit("team:assign", { code, playerId, teamId }, (res) => resolve(applyRoomAck(res)));
       });
     },
-    [code]
+    [applyRoomAck, code]
   );
 
   const startGame = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:start", { code }, resolve);
+      s.emit("game:start", { code }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const submitAnswer = useCallback(
     async (questionIndex: number, optionKey: string) => {
@@ -403,51 +411,51 @@ export function useRoomSocket(code: string) {
   const nextPhase = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:next", { code }, resolve);
+      s.emit("game:next", { code }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const pauseGame = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:pause", { code }, resolve);
+      s.emit("game:pause", { code }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const resumeGame = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:resume", { code }, resolve);
+      s.emit("game:resume", { code }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const endGame = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:end", { code }, resolve);
+      s.emit("game:end", { code }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const restartGame = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:restart", { code }, resolve);
+      s.emit("game:restart", { code }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const quickResetGame = useCallback(async () => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:quickReset", { code }, resolve);
+      s.emit("game:quickReset", { code }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const voteRematch = useCallback(async (vote: boolean) => {
     const s = getSocket();
     return new Promise<RoomAck>((resolve) => {
-      s.emit("game:rematchVote", { code, vote }, resolve);
+      s.emit("game:rematchVote", { code, vote }, (res) => resolve(applyRoomAck(res)));
     });
-  }, [code]);
+  }, [applyRoomAck, code]);
 
   const reconnect = useCallback(async () => {
     await connectSocket({ code, nickname: getStoredNickname() || undefined });

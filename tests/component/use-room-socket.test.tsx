@@ -284,6 +284,14 @@ describe("useRoomSocket", () => {
     );
 
     const joinedRoom = createBaseRoom();
+    const countdownRoom = createRoomState({
+      ...joinedRoom,
+      game: createGameState({
+        ...joinedRoom.game,
+        phase: "countdown",
+        phaseChangeId: 2,
+      }),
+    });
     const settingsRoom = createRoomState({
       ...joinedRoom,
       game: createGameState({
@@ -307,6 +315,8 @@ describe("useRoomSocket", () => {
       ) => {
         if (event === "room:join") {
           ack?.({ ok: true, room: joinedRoom });
+        } else if (event === "game:start") {
+          ack?.({ ok: true, room: countdownRoom });
         } else if (event === "game:updateSettings") {
           ack?.({ ok: true, room: settingsRoom });
         } else if (event === "answer:submit") {
@@ -338,6 +348,13 @@ describe("useRoomSocket", () => {
       const joined = await result.current.actions.joinRoom("  Riley  ");
       expect(joined.ok).toBe(true);
     });
+
+    await act(async () => {
+      const started = await result.current.actions.startGame();
+      expect(started.ok).toBe(true);
+    });
+
+    expect(result.current.state.room?.game.phase).toBe("countdown");
 
     expect(state.setStoredNickname).toHaveBeenCalledWith("Riley");
     expect(state.setStoredRoomCode).toHaveBeenCalledWith("ABCD");

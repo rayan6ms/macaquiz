@@ -131,6 +131,17 @@ describe("socket client", () => {
     expect(window.localStorage.getItem("mq_room_code")).toBe("ROOM3");
   });
 
+  it("persists room codes from room lifecycle events", async () => {
+    const client = await loadClientModule();
+
+    client.getSocket();
+    state.harness?.emitServer("room:created", { code: "ROOM4" });
+    expect(window.localStorage.getItem("mq_room_code")).toBe("ROOM4");
+
+    state.harness?.emitServer("room:joined", { code: "ROOM5" });
+    expect(window.localStorage.getItem("mq_room_code")).toBe("ROOM5");
+  });
+
   it("subscribes and unsubscribes listeners cleanly", async () => {
     const client = await loadClientModule();
     const handler = vi.fn();

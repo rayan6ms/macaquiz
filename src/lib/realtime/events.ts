@@ -28,7 +28,7 @@ export type ClientToServerEvents = {
   "auth:hello": (payload: AuthHello, ack?: (res: AuthAck) => void) => void;
 
   "room:create": (
-    payload: { nickname: string; asSpectator?: boolean },
+    payload: { nickname: string; asSpectator?: boolean; requestId?: string },
     ack?: (res: RoomAck) => void
   ) => void;
   "room:join": (
