@@ -10,7 +10,7 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 
 const args = new Set(process.argv.slice(2));
 const isDryRun = args.has("--dry-run");
@@ -59,7 +59,7 @@ function deriveGroup(quizId) {
 function getDatabase() {
   if (db) return db;
 
-  db = new Database(quizDbPath);
+  db = new DatabaseSync(quizDbPath);
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;

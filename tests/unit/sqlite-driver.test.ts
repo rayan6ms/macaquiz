@@ -76,12 +76,12 @@ describe("sqlite driver", () => {
     });
   });
 
-  it("falls back to better-sqlite3 when Bun sqlite is unavailable", async () => {
+  it("falls back to node:sqlite when Bun sqlite is unavailable", async () => {
     const databaseInstance = {
       exec: vi.fn(),
       prepare: vi.fn(),
     };
-    const Database = vi.fn(function DatabaseMock(this: object) {
+    const DatabaseSync = vi.fn(function DatabaseSyncMock(this: object) {
       return databaseInstance;
     });
     const requireMock = vi.fn((specifier: string) => {
@@ -89,8 +89,8 @@ describe("sqlite driver", () => {
         throw new Error("bun sqlite unavailable");
       }
 
-      expect(specifier).toBe("better-sqlite3");
-      return Database;
+      expect(specifier).toBe("node:sqlite");
+      return { DatabaseSync };
     });
 
     vi.doMock("module", () => ({
@@ -103,11 +103,11 @@ describe("sqlite driver", () => {
     );
 
     const driver = getSqliteDriver();
-    expect(driver?.name).toBe("better-sqlite3");
+    expect(driver?.name).toBe("node:sqlite");
     expect(getSqliteDriverError()).toBeUndefined();
 
     const opened = driver!.open("/tmp/test.sqlite");
-    expect(Database).toHaveBeenCalledWith("/tmp/test.sqlite");
+    expect(DatabaseSync).toHaveBeenCalledWith("/tmp/test.sqlite");
     expect(opened).toBe(databaseInstance);
     expect(requireMock).toHaveBeenCalledTimes(1);
   });
@@ -128,7 +128,7 @@ describe("sqlite driver", () => {
 
     expect(getSqliteDriver()).toBeNull();
     expect(getSqliteDriverError()).toBeInstanceOf(Error);
-    expect((getSqliteDriverError() as Error).message).toBe("better-sqlite3 unavailable");
+    expect((getSqliteDriverError() as Error).message).toBe("node:sqlite unavailable");
     expect(requireMock).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,6 +1,6 @@
 import { createRequire } from "module";
 
-export type SqliteDriverName = "bun:sqlite" | "better-sqlite3";
+export type SqliteDriverName = "bun:sqlite" | "node:sqlite";
 
 export type SqliteStatement = {
   get(...params: unknown[]): unknown;
@@ -18,7 +18,9 @@ type SqliteDriver = {
   open(filePath: string): SqliteDatabase;
 };
 
-type BetterSqlite3Module = new (filePath: string) => SqliteDatabase;
+type NodeSqliteModule = {
+  DatabaseSync: new (filePath: string) => SqliteDatabase;
+};
 
 type BunSqliteModule = {
   Database: new (
@@ -70,14 +72,14 @@ function loadBunSqliteDriver(): SqliteDriver | null {
   };
 }
 
-function loadBetterSqlite3Driver(): SqliteDriver {
-  const specifier = "better-sqlite3";
-  const Database = require(specifier) as BetterSqlite3Module;
+function loadNodeSqliteDriver(): SqliteDriver {
+  const specifier = "node:sqlite";
+  const nodeSqlite = require(specifier) as NodeSqliteModule;
 
   return {
-    name: "better-sqlite3",
+    name: "node:sqlite",
     open(filePath: string) {
-      return new Database(filePath);
+      return new nodeSqlite.DatabaseSync(filePath);
     },
   };
 }
@@ -99,7 +101,7 @@ export function getSqliteDriver() {
   }
 
   try {
-    cachedDriver = loadBetterSqlite3Driver();
+    cachedDriver = loadNodeSqliteDriver();
     return cachedDriver;
   } catch (error) {
     errors.push(error);

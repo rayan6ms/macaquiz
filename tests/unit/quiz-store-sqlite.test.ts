@@ -302,7 +302,7 @@ function createFakeSqliteDb() {
 async function loadSqliteStore(db: { exec(sql: string): void; prepare(sql: string): unknown }) {
   vi.doMock("../../src/lib/sqlite/driver", () => ({
     getSqliteDriver: () => ({
-      name: "better-sqlite3" as const,
+      name: "node:sqlite" as const,
       open: () => db,
     }),
     getSqliteDriverError: () => undefined,

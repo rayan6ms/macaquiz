@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "fs/promises";
 import path from "path";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 
 const repoRoot = process.cwd();
 const legacyRoot = path.resolve(
@@ -193,7 +193,7 @@ function resolveCanonicalImagePath(imageValue) {
 }
 
 function openCanonicalDb() {
-  const db = new Database(canonicalDbPath);
+  const db = new DatabaseSync(canonicalDbPath);
   db.exec("PRAGMA busy_timeout = 5000;");
   return db;
 }

@@ -34,7 +34,7 @@ npm run dev -- --port 31001
   - machine-token fallback for `/api/quiz-builder` (`quiz:read` + `quiz:mutate`)
 - `QUIZ_DB_PATH`:
   - optional SQLite file for canonical quiz storage (default `data/quizzes.sqlite`)
-  - runtime access uses `bun:sqlite` on Bun and `better-sqlite3` on Node
+  - runtime access uses `bun:sqlite` on Bun and `node:sqlite` on Node 24+
 - `DEBUG_ADMIN_TOKEN`:
   - broad fallback machine token for dev/debug only
 - `REDIS_URL`:

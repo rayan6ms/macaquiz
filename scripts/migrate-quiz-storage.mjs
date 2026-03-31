@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "fs/promises";
 import path from "path";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 
 const repoRoot = process.cwd();
 const args = new Set(process.argv.slice(2));
@@ -219,7 +219,7 @@ async function deleteImportedJson() {
 
 async function run() {
   await fs.mkdir(path.dirname(quizDbPath), { recursive: true });
-  const db = new Database(quizDbPath);
+  const db = new DatabaseSync(quizDbPath);
 
   try {
     ensureSchema(db);

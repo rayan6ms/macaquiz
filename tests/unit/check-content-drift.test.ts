@@ -1,7 +1,7 @@
 import { execFile } from "child_process";
 import { randomUUID } from "crypto";
-import Database from "better-sqlite3";
 import fs from "fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import os from "os";
 import path from "path";
 import { promisify } from "util";
@@ -77,7 +77,7 @@ async function makeFixture() {
     ],
   };
 
-  const db = new Database(canonicalQuizDbPath);
+  const db = new DatabaseSync(canonicalQuizDbPath);
   db.exec(`
     CREATE TABLE quizzes (
       id TEXT PRIMARY KEY,
@@ -198,7 +198,7 @@ describe("check-content-drift", () => {
     await fs.rm(path.join(fixture.legacyImageRoot, fixture.canonicalQuizId.replace(/-quiz-/, "/quiz-"), "q1.jpg"), {
       force: true,
     });
-    const db = new Database(fixture.canonicalQuizDbPath);
+    const db = new DatabaseSync(fixture.canonicalQuizDbPath);
     db.prepare("UPDATE quizzes SET payload = ? WHERE id = ?").run(
       JSON.stringify({
         id: fixture.canonicalQuizId,
