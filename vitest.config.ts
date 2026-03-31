@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
+    environmentMatchGlobs: [["tests/component/**/*.test.{ts,tsx}", "jsdom"]],
     setupFiles: ["tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     testTimeout: 20_000,

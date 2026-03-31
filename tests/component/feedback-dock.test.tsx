@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -34,7 +36,7 @@ describe("FeedbackDock", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Feedback / Issues" }));
-    await user.click(screen.getByRole("button", { name: "Issue" }));
+    await user.click(screen.getByRole("button", { name: /^Issue\b/i }));
     await user.type(
       screen.getByPlaceholderText("What happened, and what were you trying to do?"),
       "The join screen froze after entering a room code."
@@ -59,5 +61,23 @@ describe("FeedbackDock", () => {
     });
 
     expect(await screen.findByText("Issue reported.")).toBeInTheDocument();
+  });
+
+  it("blocks submission when the message is empty", async () => {
+    mockNextNavigation({ pathname: "/join" });
+
+    const fetchMock = vi.mocked(globalThis.fetch);
+
+    renderWithProviders(<FeedbackDock />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Feedback / Issues" }));
+    await user.click(screen.getByRole("button", { name: "Send report" }));
+
+    expect(await screen.findByText("Write a message before sending.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/api/reports",
+      expect.objectContaining({ method: "POST" })
+    );
   });
 });

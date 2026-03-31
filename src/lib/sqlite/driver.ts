@@ -49,12 +49,12 @@ function loadBunSqliteDriver(): SqliteDriver | null {
   }
 
   const specifier = "bun:sqlite";
-  const module = require(specifier) as BunSqliteModule;
+  const bunSqlite = require(specifier) as BunSqliteModule;
 
   return {
     name: "bun:sqlite",
     open(filePath: string) {
-      const db = new module.Database(filePath, { create: true });
+      const db = new bunSqlite.Database(filePath, { create: true });
       return {
         exec: db.exec.bind(db),
         prepare(sql: string) {
