@@ -130,7 +130,7 @@ export default function RoomPage() {
     [params]
   );
 
-  const { state, me, isHost, connectionStatus, actions } = useRoomSocket(roomCode);
+  const { state, me, isHost, connectionStatus, bootstrapped, actions } = useRoomSocket(roomCode);
   const room = state.room;
   const phase = room?.game.phase ?? "lobby";
   const activePhaseDuration = room
@@ -204,7 +204,7 @@ export default function RoomPage() {
   const isJoined = Boolean(
     room && state.playerId && room.players.some((player) => player.id === state.playerId)
   );
-  const showJoinOverlay = Boolean(state.playerId && !isJoined && !state.roomError);
+  const showJoinOverlay = Boolean(bootstrapped && !isJoined && !state.roomError);
   const joinRequiresInvite =
     room?.game.roomPrivacy === "invite_only" || joinInviteCodeVisible;
   const joinNeedsHostApproval = room?.game.hostApprovalRequired ?? false;
@@ -226,7 +226,7 @@ export default function RoomPage() {
     if (
       !roomCode ||
       hasRequestedJoin.current ||
-      !state.playerId ||
+      !bootstrapped ||
       isJoined ||
       state.roomError
     ) {
@@ -244,7 +244,7 @@ export default function RoomPage() {
         setJoinError(res.error.message);
       }
     })();
-  }, [roomCode, state.playerId, isJoined, state.roomError, actions]);
+  }, [roomCode, bootstrapped, isJoined, state.roomError, actions]);
 
   useEffect(() => {
     if (!room) return;

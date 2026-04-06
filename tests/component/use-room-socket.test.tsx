@@ -348,6 +348,14 @@ describe("useRoomSocket", () => {
       const joined = await result.current.actions.joinRoom("  Riley  ");
       expect(joined.ok).toBe(true);
     });
+    expect(state.connectSocket).toHaveBeenLastCalledWith({
+      code: "ABCD",
+      nickname: "Riley",
+    });
+    expect(state.requestAuth).toHaveBeenLastCalledWith({
+      code: "ABCD",
+      nickname: "Riley",
+    });
 
     await act(async () => {
       const started = await result.current.actions.startGame();

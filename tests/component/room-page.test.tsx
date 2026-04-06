@@ -23,6 +23,7 @@ const roomHarness = vi.hoisted(() => ({
 
 type RoomHookOverrides = {
   room?: RoomState | null;
+  bootstrapped?: boolean;
   playerId?: string | null;
   snapshotVersion?: number;
   yourAnswer?: string | null;
@@ -124,6 +125,7 @@ function buildHook(overrides?: RoomHookOverrides) {
     me,
     isHost: overrides?.isHost ?? Boolean(room?.hostId && room.hostId === playerId),
     connectionStatus: overrides?.connectionStatus ?? "connected",
+    bootstrapped: overrides?.bootstrapped ?? true,
     actions,
   };
 }
@@ -261,7 +263,8 @@ describe("RoomPage", () => {
 
     roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
       room: null,
-      playerId: "player-1",
+      bootstrapped: true,
+      playerId: null,
       me: null,
       isHost: false,
       actions: { joinRoom },

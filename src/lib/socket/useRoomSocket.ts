@@ -50,7 +50,27 @@ export type RoomSocketState = {
   gameError: string | null;
 };
 
+const ROOM_SOCKET_TIMEOUT_MS = 5_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string) {
+  return new Promise<T>((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+
+    promise.then(
+      (value) => {
+        window.clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (error: unknown) => {
+        window.clearTimeout(timeoutId);
+        reject(error);
+      }
+    );
+  });
+}
+
 export function useRoomSocket(code: string) {
+  const [bootstrapped, setBootstrapped] = useState(false);
   const [state, setState] = useState<RoomSocketState>({
     room: null,
     playerId: null,
@@ -78,34 +98,52 @@ export function useRoomSocket(code: string) {
     let active = true;
 
     async function bootstrap() {
+      setBootstrapped(false);
       try {
-        const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/exists`);
-        if (res.ok) {
-          const data = (await res.json()) as { exists: boolean };
+        try {
+          const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/exists`);
+          if (res.ok) {
+            const data = (await res.json()) as { exists: boolean };
 
-          if (!active) return;
+            if (!active) return;
 
-          if (!data.exists) {
-            setState((prev) => ({
-              ...prev,
-              room: null,
-              roomError: "This room no longer exists.",
-              roomErrorCode: "ROOM_NOT_FOUND",
-            }));
-            return;
+            if (!data.exists) {
+              setState((prev) => ({
+                ...prev,
+                room: null,
+                roomError: "This room no longer exists.",
+                roomErrorCode: "ROOM_NOT_FOUND",
+              }));
+              return;
+            }
           }
+        } catch {
+          // Allow the websocket bootstrap path to continue when the probe route
+          // is temporarily unavailable in development.
         }
+
+        await withTimeout(
+          connectSocket({ code, nickname: getStoredNickname() || undefined }),
+          ROOM_SOCKET_TIMEOUT_MS,
+          "ROOM_BOOTSTRAP_TIMEOUT"
+        );
+        const auth = await withTimeout(
+          requestAuth({ code }),
+          ROOM_SOCKET_TIMEOUT_MS,
+          "ROOM_AUTH_TIMEOUT"
+        );
+
+        if (!active) return;
+
+        setState((prev) => ({ ...prev, playerId: auth.playerId ?? null }));
       } catch {
-        // Allow the websocket bootstrap path to continue when the probe route
-        // is temporarily unavailable in development.
+        // Let the room page fall back to the manual join flow when the initial
+        // auth bootstrap fails or stalls on a cold visit.
+      } finally {
+        if (active) {
+          setBootstrapped(true);
+        }
       }
-
-      await connectSocket({ code, nickname: getStoredNickname() || undefined });
-      const auth = await requestAuth({ code });
-
-      if (!active) return;
-
-      setState((prev) => ({ ...prev, playerId: auth.playerId ?? null }));
     }
 
     void bootstrap();
@@ -227,16 +265,33 @@ export function useRoomSocket(code: string) {
         } satisfies RoomAck;
       }
       setStoredNickname(trimmed);
-      const s = getSocket() ?? (await connectSocket({ code, nickname: trimmed }));
-      return new Promise<RoomAck>((resolve) => {
-        s.emit("room:join", { code, nickname: trimmed, ...options }, (res) => {
-          if (res.ok) {
-            setStoredRoomCode(res.room.code);
-            setState((prev) => ({ ...prev, room: res.room }));
-          }
-          resolve(res);
+      try {
+        const s = await withTimeout(
+          connectSocket({ code, nickname: trimmed }),
+          ROOM_SOCKET_TIMEOUT_MS,
+          "ROOM_JOIN_CONNECT_TIMEOUT"
+        );
+        const auth = await withTimeout(
+          requestAuth({ code, nickname: trimmed }),
+          ROOM_SOCKET_TIMEOUT_MS,
+          "ROOM_JOIN_AUTH_TIMEOUT"
+        );
+        setState((prev) => ({ ...prev, playerId: auth.playerId ?? prev.playerId }));
+        return await new Promise<RoomAck>((resolve) => {
+          s.emit("room:join", { code, nickname: trimmed, ...options }, (res) => {
+            if (res.ok) {
+              setStoredRoomCode(res.room.code);
+              setState((prev) => ({ ...prev, room: res.room }));
+            }
+            resolve(res);
+          });
         });
-      });
+      } catch {
+        return {
+          ok: false,
+          error: { code: "SERVER_ERROR", message: "Failed to connect. Please try again." },
+        } satisfies RoomAck;
+      }
     },
     [code]
   );
@@ -458,8 +513,12 @@ export function useRoomSocket(code: string) {
   }, [applyRoomAck, code]);
 
   const reconnect = useCallback(async () => {
-    await connectSocket({ code, nickname: getStoredNickname() || undefined });
-    await requestAuth({ code });
+    await withTimeout(
+      connectSocket({ code, nickname: getStoredNickname() || undefined }),
+      ROOM_SOCKET_TIMEOUT_MS,
+      "ROOM_RECONNECT_TIMEOUT"
+    );
+    await withTimeout(requestAuth({ code }), ROOM_SOCKET_TIMEOUT_MS, "ROOM_REAUTH_TIMEOUT");
   }, [code]);
 
   return {
@@ -467,6 +526,7 @@ export function useRoomSocket(code: string) {
     me,
     isHost,
     connectionStatus,
+    bootstrapped,
     actions: {
       joinRoom,
       leaveRoom,
