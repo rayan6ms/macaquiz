@@ -2,7 +2,7 @@
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoomState } from "../../src/lib/realtime/events";
 import { mockNextNavigation } from "../helpers/nextNavigation";
 import { renderWithProviders } from "../helpers/render";
@@ -20,6 +20,8 @@ const roomHarness = vi.hoisted(() => ({
   buildActions: null as unknown,
   reset: null as unknown,
 }));
+
+const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 type RoomHookOverrides = {
   room?: RoomState | null;
@@ -163,7 +165,11 @@ vi.mock("../../src/components/QuizPicker", () => ({
 }));
 
 vi.mock("qrcode.react", () => ({
-  QRCodeSVG: () => <div>QR code</div>,
+  QRCodeSVG: ({ value }: { value: string }) => (
+    <div data-testid="room-qr" data-value={value}>
+      QR code
+    </div>
+  ),
 }));
 
 vi.mock("next/image", () => ({
@@ -184,6 +190,38 @@ describe("RoomPage", () => {
   beforeEach(() => {
     (roomHarness.reset as () => void)();
     mockNextNavigation({ params: { code: "abcd" } });
+  });
+
+  afterEach(() => {
+    if (originalSiteUrl === undefined) {
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+    }
+  });
+
+  it("uses a browser-openable absolute join URL for QR and copy-link actions", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => undefined);
+
+    process.env.NEXT_PUBLIC_SITE_URL = "https://join.example.com/app";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    await renderRoomPage();
+
+    expect(screen.getByTestId("room-qr")).toHaveAttribute(
+      "data-value",
+      "https://join.example.com/room/ABCD"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("https://join.example.com/room/ABCD");
+    });
   });
 
   it("auto-joins with the stored nickname when the player has auth but is not yet in the room", async () => {

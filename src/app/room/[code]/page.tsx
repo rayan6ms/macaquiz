@@ -112,6 +112,44 @@ function settingsDraftEquals(a: RoomSettingsDraft, b: RoomSettingsDraft) {
   );
 }
 
+const DEFAULT_SITE_URL = "https://macaquiz.com";
+
+function resolveConfiguredSiteOrigin() {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!configuredUrl) return null;
+
+  try {
+    return new URL(configuredUrl).origin;
+  } catch {
+    return null;
+  }
+}
+
+function isLocalHostname(hostname: string) {
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "127.0.0.1" ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
+}
+
+function resolveShareOrigin() {
+  const configuredOrigin = resolveConfiguredSiteOrigin();
+
+  if (typeof window === "undefined") {
+    return configuredOrigin ?? DEFAULT_SITE_URL;
+  }
+
+  if (!isLocalHostname(window.location.hostname)) {
+    return window.location.origin;
+  }
+
+  return configuredOrigin ?? window.location.origin;
+}
+
 export default function RoomPage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
@@ -212,8 +250,7 @@ export default function RoomPage() {
   const nicknameDialogRef = useDialogFocusTrap(nicknameModalOpen);
 
   const joinUrl = useMemo(() => {
-    if (typeof window === "undefined") return `/room/${roomCode}`;
-    return `${window.location.origin}/room/${roomCode}`;
+    return new URL(`/room/${roomCode}`, resolveShareOrigin()).toString();
   }, [roomCode]);
 
   useEffect(() => {
