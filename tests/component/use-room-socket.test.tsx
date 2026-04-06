@@ -20,7 +20,9 @@ const state = vi.hoisted(() => {
     isHost: false,
   }));
   const getSocket = vi.fn(() => socket);
+  const getStoredRoomCode = vi.fn(() => "");
   const getStoredNickname = vi.fn(() => "Saved Nick");
+  const peekStoredToken = vi.fn(() => "token-1");
   const setStoredNickname = vi.fn();
   const setStoredRoomCode = vi.fn();
 
@@ -43,7 +45,9 @@ const state = vi.hoisted(() => {
     connectSocket,
     requestAuth,
     getSocket,
+    getStoredRoomCode,
     getStoredNickname,
+    peekStoredToken,
     setStoredNickname,
     setStoredRoomCode,
     subscribeMock,
@@ -59,7 +63,12 @@ const state = vi.hoisted(() => {
       connectSocket.mockClear();
       requestAuth.mockClear();
       getSocket.mockClear();
+      getStoredRoomCode.mockClear();
+      getStoredRoomCode.mockReturnValue("ABCD");
       getStoredNickname.mockClear();
+      getStoredNickname.mockReturnValue("Saved Nick");
+      peekStoredToken.mockClear();
+      peekStoredToken.mockReturnValue("token-1");
       setStoredNickname.mockClear();
       setStoredRoomCode.mockClear();
       subscribeMock.mockClear();
@@ -72,7 +81,9 @@ vi.mock("../../src/lib/socket/client", () => ({
   connectSocket: state.connectSocket,
   requestAuth: state.requestAuth,
   getSocket: state.getSocket,
+  getStoredRoomCode: state.getStoredRoomCode,
   getStoredNickname: state.getStoredNickname,
+  peekStoredToken: state.peekStoredToken,
   setStoredNickname: state.setStoredNickname,
   setStoredRoomCode: state.setStoredRoomCode,
   subscribe: state.subscribeMock,
@@ -120,8 +131,27 @@ describe("useRoomSocket", () => {
     expect(state.connectSocket).not.toHaveBeenCalled();
   });
 
-  it("continues websocket bootstrap when the probe fails and reconnect re-authenticates", async () => {
+  it("skips automatic socket restore for a cold room-link visit", async () => {
     vi.mocked(globalThis.fetch).mockRejectedValue(new Error("probe failed"));
+    state.peekStoredToken.mockReturnValue("");
+    state.getStoredRoomCode.mockReturnValue("");
+
+    const { useRoomSocket } = await loadHook();
+    const { result } = renderHook(() => useRoomSocket("ABCD"));
+
+    await waitFor(() => {
+      expect(result.current.bootstrapped).toBe(true);
+    });
+
+    expect(result.current.state.playerId).toBeNull();
+    expect(state.connectSocket).not.toHaveBeenCalled();
+    expect(state.requestAuth).not.toHaveBeenCalled();
+  });
+
+  it("continues websocket bootstrap for an existing same-room session and reconnect re-authenticates", async () => {
+    vi.mocked(globalThis.fetch).mockRejectedValue(new Error("probe failed"));
+    state.peekStoredToken.mockReturnValue("token-1");
+    state.getStoredRoomCode.mockReturnValue("ABCD");
 
     const { useRoomSocket } = await loadHook();
     const { result } = renderHook(() => useRoomSocket("ABCD"));

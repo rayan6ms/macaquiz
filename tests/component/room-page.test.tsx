@@ -324,6 +324,40 @@ describe("RoomPage", () => {
     });
   });
 
+  it("keeps the connecting view visible while an existing session is still restoring", async () => {
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      room: null,
+      bootstrapped: false,
+      playerId: null,
+      me: null,
+      isHost: false,
+    });
+
+    await renderRoomPage();
+
+    expect(screen.getByText("Connecting...")).toBeInTheDocument();
+    expect(screen.queryByText("Join room")).not.toBeInTheDocument();
+  });
+
+  it("does not show the join overlay while an authenticated cached user is auto-joining", async () => {
+    const joinRoom = vi.fn(() => new Promise(() => undefined));
+    roomHarness.getStoredNickname.mockReturnValue("Saved Player");
+    roomHarness.current = (roomHarness.buildHook as typeof buildHook)({
+      room: null,
+      bootstrapped: true,
+      playerId: "player-1",
+      me: null,
+      isHost: false,
+      actions: { joinRoom },
+    });
+
+    await renderRoomPage();
+
+    expect(joinRoom).toHaveBeenCalledWith("Saved Player");
+    expect(screen.getByText("Connecting...")).toBeInTheDocument();
+    expect(screen.queryByText("Join room")).not.toBeInTheDocument();
+  });
+
   it("reveals the invite code field after an invite-required join failure without a snapshot", async () => {
     const user = userEvent.setup();
     const joinRoom = vi.fn(async () => ({

@@ -242,7 +242,18 @@ export default function RoomPage() {
   const isJoined = Boolean(
     room && state.playerId && room.players.some((player) => player.id === state.playerId)
   );
-  const showJoinOverlay = Boolean(bootstrapped && !isJoined && !state.roomError);
+  const storedNickname = getStoredNickname().trim();
+  const autoJoinPending = Boolean(
+    bootstrapped &&
+      state.playerId &&
+      storedNickname &&
+      !hasRequestedJoin.current &&
+      !isJoined &&
+      !state.roomError
+  );
+  const showJoinOverlay = Boolean(
+    bootstrapped && !autoJoinPending && !isJoined && !state.roomError
+  );
   const joinRequiresInvite =
     room?.game.roomPrivacy === "invite_only" || joinInviteCodeVisible;
   const joinNeedsHostApproval = room?.game.hostApprovalRequired ?? false;
@@ -264,16 +275,16 @@ export default function RoomPage() {
       !roomCode ||
       hasRequestedJoin.current ||
       !bootstrapped ||
+      !state.playerId ||
       isJoined ||
       state.roomError
     ) {
       return;
     }
-    const stored = getStoredNickname().trim();
-    if (!stored) return;
+    if (!storedNickname) return;
     hasRequestedJoin.current = true;
     void (async () => {
-      const res = await actions.joinRoom(stored);
+      const res = await actions.joinRoom(storedNickname);
       if (!res.ok) {
         if (res.error.code === "INVITE_REQUIRED") {
           setJoinInviteCodeVisible(true);
@@ -281,7 +292,7 @@ export default function RoomPage() {
         setJoinError(res.error.message);
       }
     })();
-  }, [roomCode, bootstrapped, isJoined, state.roomError, actions]);
+  }, [roomCode, bootstrapped, state.playerId, storedNickname, isJoined, state.roomError, actions]);
 
   useEffect(() => {
     if (!room) return;

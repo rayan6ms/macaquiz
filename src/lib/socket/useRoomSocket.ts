@@ -13,6 +13,7 @@ import {
   connectSocket,
   getSocket,
   getStoredNickname,
+  peekStoredToken,
   requestAuth,
   setStoredNickname,
   setStoredRoomCode,
@@ -50,7 +51,7 @@ export type RoomSocketState = {
   gameError: string | null;
 };
 
-const ROOM_SOCKET_TIMEOUT_MS = 5_000;
+const ROOM_SOCKET_TIMEOUT_MS = 15_000;
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string) {
   return new Promise<T>((resolve, reject) => {
@@ -97,8 +98,9 @@ export function useRoomSocket(code: string) {
   useEffect(() => {
     let active = true;
 
-    async function bootstrap() {
+    async function restoreSession() {
       setBootstrapped(false);
+      let roomExists = true;
       try {
         try {
           const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/exists`);
@@ -114,6 +116,7 @@ export function useRoomSocket(code: string) {
                 roomError: "This room no longer exists.",
                 roomErrorCode: "ROOM_NOT_FOUND",
               }));
+              roomExists = false;
               return;
             }
           }
@@ -121,24 +124,24 @@ export function useRoomSocket(code: string) {
           // Allow the websocket bootstrap path to continue when the probe route
           // is temporarily unavailable in development.
         }
+        if (!roomExists || !active) {
+          return;
+        }
 
-        await withTimeout(
-          connectSocket({ code, nickname: getStoredNickname() || undefined }),
-          ROOM_SOCKET_TIMEOUT_MS,
-          "ROOM_BOOTSTRAP_TIMEOUT"
-        );
-        const auth = await withTimeout(
-          requestAuth({ code }),
-          ROOM_SOCKET_TIMEOUT_MS,
-          "ROOM_AUTH_TIMEOUT"
-        );
+        const storedToken = peekStoredToken();
+        if (!storedToken) {
+          setState((prev) => ({ ...prev, playerId: null }));
+          return;
+        }
+
+        await connectSocket({ code, nickname: getStoredNickname() || undefined });
+        const auth = await requestAuth({ code });
 
         if (!active) return;
 
         setState((prev) => ({ ...prev, playerId: auth.playerId ?? null }));
       } catch {
-        // Let the room page fall back to the manual join flow when the initial
-        // auth bootstrap fails or stalls on a cold visit.
+        // Keep the manual join flow available when automatic auth fails.
       } finally {
         if (active) {
           setBootstrapped(true);
@@ -146,7 +149,7 @@ export function useRoomSocket(code: string) {
       }
     }
 
-    void bootstrap();
+    void restoreSession();
 
     return () => {
       active = false;

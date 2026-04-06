@@ -40,6 +40,11 @@ export function getStoredToken() {
   return token;
 }
 
+export function peekStoredToken() {
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(TOKEN_KEY) ?? "";
+}
+
 export function getStoredNickname() {
   if (typeof window === "undefined") return "";
   return window.localStorage.getItem(NICKNAME_KEY) ?? "";
