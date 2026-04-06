@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
-  vi.doUnmock("module");
+  delete (process as typeof process & { getBuiltinModule?: unknown }).getBuiltinModule;
   vi.resetModules();
 });
 
@@ -14,14 +14,13 @@ describe("sqlite driver", () => {
     const DatabaseSync = vi.fn(function DatabaseSyncMock(this: object) {
       return databaseInstance;
     });
-    const requireMock = vi.fn((specifier: string) => {
+    const getBuiltinModuleMock = vi.fn((specifier: string) => {
       expect(specifier).toBe("node:sqlite");
       return { DatabaseSync };
     });
 
-    vi.doMock("module", () => ({
-      createRequire: () => requireMock,
-    }));
+    (process as typeof process & { getBuiltinModule?: typeof getBuiltinModuleMock }).getBuiltinModule =
+      getBuiltinModuleMock;
 
     const { getSqliteDriver, getSqliteDriverError } = await import(
       "../../src/lib/sqlite/driver"
@@ -37,17 +36,16 @@ describe("sqlite driver", () => {
     const opened = first!.open("/tmp/test.sqlite");
     expect(DatabaseSync).toHaveBeenCalledWith("/tmp/test.sqlite");
     expect(opened).toBe(databaseInstance);
-    expect(requireMock).toHaveBeenCalledTimes(1);
+    expect(getBuiltinModuleMock).toHaveBeenCalledTimes(1);
   });
 
   it("returns null and preserves the load error when node sqlite cannot be loaded", async () => {
-    const requireMock = vi.fn(() => {
+    const getBuiltinModuleMock = vi.fn(() => {
       throw new Error("node:sqlite unavailable");
     });
 
-    vi.doMock("module", () => ({
-      createRequire: () => requireMock,
-    }));
+    (process as typeof process & { getBuiltinModule?: typeof getBuiltinModuleMock }).getBuiltinModule =
+      getBuiltinModuleMock;
 
     const { getSqliteDriver, getSqliteDriverError } = await import(
       "../../src/lib/sqlite/driver"
@@ -56,6 +54,6 @@ describe("sqlite driver", () => {
     expect(getSqliteDriver()).toBeNull();
     expect(getSqliteDriverError()).toBeInstanceOf(Error);
     expect((getSqliteDriverError() as Error).message).toBe("node:sqlite unavailable");
-    expect(requireMock).toHaveBeenCalledTimes(1);
+    expect(getBuiltinModuleMock).toHaveBeenCalledTimes(1);
   });
 });

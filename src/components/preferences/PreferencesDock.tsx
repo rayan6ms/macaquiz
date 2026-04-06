@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FiSettings } from "react-icons/fi";
 import { useI18n } from "../../lib/i18n/provider";
 import { LOCALE_LABELS, type Locale } from "../../lib/i18n/messages";
 import { useUiPreferences, type MotionPreference } from "../../lib/preferences/provider";
@@ -90,9 +91,11 @@ export default function PreferencesDock() {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="min-h-11 rounded-full border border-slate-200 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-700 shadow-lg backdrop-blur"
+            aria-label={t("preferences.open")}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-lg backdrop-blur sm:min-h-11 sm:w-auto sm:px-4 sm:py-2 sm:text-xs sm:font-semibold sm:uppercase sm:tracking-[0.2em]"
           >
-            {t("preferences.open")}
+            <FiSettings aria-hidden="true" className="size-4 sm:hidden" />
+            <span className="hidden sm:inline">{t("preferences.open")}</span>
           </button>
         )}
       </div>

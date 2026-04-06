@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
+import { FiChevronDown } from "react-icons/fi";
 import type {
   PublicRoomSnapshot,
   PublicRoomsResponse,
@@ -19,6 +20,11 @@ type PublicRoomBrowserProps = {
   nickname: string;
   onOpenRoom: (code: string) => void;
 };
+
+const compactChipClass =
+  "rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700";
+const selectClass =
+  "w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 pr-11 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400";
 
 function matchesPlayerRange(room: PublicRoomSnapshot, range: PlayerRangeFilter) {
   switch (range) {
@@ -67,6 +73,39 @@ function sortRooms(rooms: PublicRoomSnapshot[], sort: RoomSort) {
   return next;
 }
 
+function SelectField({
+  label,
+  value,
+  onChange,
+  children,
+  className,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={clsx("grid gap-2 text-sm font-semibold text-slate-700", className)}>
+      {label}
+      <span className="relative">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className={selectClass}
+        >
+          {children}
+        </select>
+        <FiChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+        />
+      </span>
+    </label>
+  );
+}
+
 export default function PublicRoomBrowser({
   nickname,
   onOpenRoom,
@@ -83,6 +122,7 @@ export default function PublicRoomBrowser({
   const [playerRange, setPlayerRange] = useState<PlayerRangeFilter>("any");
   const [answerTime, setAnswerTime] = useState<AnswerTimeFilter>("any");
   const [sort, setSort] = useState<RoomSort>("recommended");
+  const [relativeNow, setRelativeNow] = useState<number | null>(null);
 
   async function loadRooms(loadErrorMessage: string, showRefreshing = false) {
     if (showRefreshing) {
@@ -112,6 +152,23 @@ export default function PublicRoomBrowser({
   useEffect(() => {
     void loadRooms(t("join.public.loadFailed"));
   }, [t]);
+
+  useEffect(() => {
+    if (!snapshotTakenAt) {
+      setRelativeNow(null);
+      return;
+    }
+
+    setRelativeNow(Date.now());
+
+    const intervalId = window.setInterval(() => {
+      setRelativeNow(Date.now());
+    }, 1_000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [snapshotTakenAt]);
 
   const topicOptions = useMemo(() => {
     return Array.from(
@@ -147,13 +204,24 @@ export default function PublicRoomBrowser({
   }, [answerTime, playerRange, rooms, search, sort, status, topic]);
 
   const snapshotLabel = useMemo(() => {
-    if (!snapshotTakenAt) return null;
-    return new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      second: "2-digit",
-    }).format(snapshotTakenAt);
-  }, [locale, snapshotTakenAt]);
+    if (!snapshotTakenAt || relativeNow === null) return null;
+    const formatter = new Intl.RelativeTimeFormat(locale === "pt" ? "pt-BR" : "en-US", {
+      numeric: "auto",
+    });
+    const elapsedSeconds = Math.max(0, Math.round((relativeNow - snapshotTakenAt) / 1000));
+
+    if (elapsedSeconds < 60) {
+      return formatter.format(-elapsedSeconds, "second");
+    }
+
+    const elapsedMinutes = Math.round(elapsedSeconds / 60);
+    if (elapsedMinutes < 60) {
+      return formatter.format(-elapsedMinutes, "minute");
+    }
+
+    const elapsedHours = Math.round(elapsedMinutes / 60);
+    return formatter.format(-elapsedHours, "hour");
+  }, [locale, relativeNow, snapshotTakenAt]);
 
   return (
     <Card className="p-6 sm:p-8">
@@ -170,8 +238,8 @@ export default function PublicRoomBrowser({
           </p>
         </div>
 
-        <div className="flex flex-col items-start gap-2 sm:items-end">
-          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+        <div className="flex flex-col items-start gap-2 sm:min-w-[13rem] sm:items-end">
+          <span className="whitespace-nowrap text-xs font-semibold text-slate-500">
             {snapshotLabel
               ? t("join.public.snapshotAt", { time: snapshotLabel })
               : t("join.public.snapshotPending")}
@@ -188,8 +256,56 @@ export default function PublicRoomBrowser({
         </div>
       </div>
 
-      <div className="mt-6 grid gap-3 lg:grid-cols-5">
-        <label className="grid gap-2 text-sm font-semibold text-slate-700 lg:col-span-2">
+      <div className="mt-6 grid gap-3 lg:grid-cols-[1.45fr_1fr_1fr_1fr]">
+        <SelectField
+          label={t("join.public.filters.topic")}
+          value={topic}
+          onChange={setTopic}
+        >
+          <option value="all">{t("join.public.filters.topic.all")}</option>
+          {topicOptions.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </SelectField>
+
+        <SelectField
+          label={t("join.public.filters.status")}
+          value={status}
+          onChange={(value) => setStatus(value as "all" | PublicRoomStatus)}
+        >
+          <option value="all">{t("join.public.filters.status.all")}</option>
+          <option value="waiting">{t("join.public.filters.status.waiting")}</option>
+          <option value="in_game">{t("join.public.filters.status.in_game")}</option>
+          <option value="finished">{t("join.public.filters.status.finished")}</option>
+        </SelectField>
+
+        <SelectField
+          label={t("join.public.filters.players")}
+          value={playerRange}
+          onChange={(value) => setPlayerRange(value as PlayerRangeFilter)}
+        >
+          <option value="any">{t("join.public.filters.players.any")}</option>
+          <option value="small">{t("join.public.filters.players.small")}</option>
+          <option value="medium">{t("join.public.filters.players.medium")}</option>
+          <option value="large">{t("join.public.filters.players.large")}</option>
+        </SelectField>
+
+        <SelectField
+          label={t("join.public.filters.answerTime")}
+          value={answerTime}
+          onChange={(value) => setAnswerTime(value as AnswerTimeFilter)}
+        >
+          <option value="any">{t("join.public.filters.answerTime.any")}</option>
+          <option value="fast">{t("join.public.filters.answerTime.fast")}</option>
+          <option value="standard">{t("join.public.filters.answerTime.standard")}</option>
+          <option value="long">{t("join.public.filters.answerTime.long")}</option>
+        </SelectField>
+      </div>
+
+      <div className="mt-3 grid gap-3 lg:grid-cols-[1.4fr_1fr]">
+        <label className="grid gap-2 text-sm font-semibold text-slate-700">
           {t("join.public.filters.search")}
           <input
             value={search}
@@ -199,79 +315,16 @@ export default function PublicRoomBrowser({
           />
         </label>
 
-        <label className="grid gap-2 text-sm font-semibold text-slate-700">
-          {t("join.public.filters.status")}
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value as "all" | PublicRoomStatus)}
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-          >
-            <option value="all">{t("join.public.filters.status.all")}</option>
-            <option value="waiting">{t("join.public.filters.status.waiting")}</option>
-            <option value="in_game">{t("join.public.filters.status.in_game")}</option>
-            <option value="finished">{t("join.public.filters.status.finished")}</option>
-          </select>
-        </label>
-
-        <label className="grid gap-2 text-sm font-semibold text-slate-700">
-          {t("join.public.filters.topic")}
-          <select
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-          >
-            <option value="all">{t("join.public.filters.topic.all")}</option>
-            {topicOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="grid gap-2 text-sm font-semibold text-slate-700">
-          {t("join.public.filters.sort")}
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value as RoomSort)}
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-          >
-            <option value="recommended">{t("join.public.filters.sort.recommended")}</option>
-            <option value="most_players">{t("join.public.filters.sort.most_players")}</option>
-            <option value="fewest_players">{t("join.public.filters.sort.fewest_players")}</option>
-            <option value="newest">{t("join.public.filters.sort.newest")}</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <label className="grid gap-2 text-sm font-semibold text-slate-700">
-          {t("join.public.filters.players")}
-          <select
-            value={playerRange}
-            onChange={(event) => setPlayerRange(event.target.value as PlayerRangeFilter)}
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-          >
-            <option value="any">{t("join.public.filters.players.any")}</option>
-            <option value="small">{t("join.public.filters.players.small")}</option>
-            <option value="medium">{t("join.public.filters.players.medium")}</option>
-            <option value="large">{t("join.public.filters.players.large")}</option>
-          </select>
-        </label>
-
-        <label className="grid gap-2 text-sm font-semibold text-slate-700">
-          {t("join.public.filters.answerTime")}
-          <select
-            value={answerTime}
-            onChange={(event) => setAnswerTime(event.target.value as AnswerTimeFilter)}
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
-          >
-            <option value="any">{t("join.public.filters.answerTime.any")}</option>
-            <option value="fast">{t("join.public.filters.answerTime.fast")}</option>
-            <option value="standard">{t("join.public.filters.answerTime.standard")}</option>
-            <option value="long">{t("join.public.filters.answerTime.long")}</option>
-          </select>
-        </label>
+        <SelectField
+          label={t("join.public.filters.sort")}
+          value={sort}
+          onChange={(value) => setSort(value as RoomSort)}
+        >
+          <option value="recommended">{t("join.public.filters.sort.recommended")}</option>
+          <option value="most_players">{t("join.public.filters.sort.most_players")}</option>
+          <option value="fewest_players">{t("join.public.filters.sort.fewest_players")}</option>
+          <option value="newest">{t("join.public.filters.sort.newest")}</option>
+        </SelectField>
       </div>
 
       <div className="mt-4 flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
@@ -305,119 +358,106 @@ export default function PublicRoomBrowser({
           <p className="mt-2 text-sm text-slate-600">{t("join.public.empty.body")}</p>
         </div>
       ) : (
-        <div className="mt-6 grid gap-4">
+        <div className="mt-6 grid gap-4 xl:grid-cols-2">
           {filteredRooms.map((room) => {
             const phaseLabel = t(`room.phase.${room.phase}`);
             const statusLabel = t(`join.public.status.${room.status}`);
+            const policyLabel = t("join.public.card.joinPolicy", {
+              policy: t(`room.settings.lateJoin.${room.lateJoinPolicy}`).toLowerCase(),
+            });
             const progressLabel =
               room.status === "waiting"
                 ? t("join.public.card.progress.waiting")
                 : room.questionCount > 0
                   ? t("join.public.card.progress.questions", {
-                      current: Math.min(room.currentQuestionIndex + 1, room.questionCount),
-                      total: room.questionCount,
-                    })
+                    current: Math.min(room.currentQuestionIndex + 1, room.questionCount),
+                    total: room.questionCount,
+                  })
                   : t("join.public.card.progress.noQuiz");
 
             return (
               <article
                 key={room.code}
-                className="rounded-[28px] border border-slate-200/80 bg-white px-5 py-5 shadow-sm transition hover:border-slate-300 hover:shadow-md"
+                className="flex flex-col gap-4 rounded-[28px] border border-slate-200/80 bg-white px-5 py-5 shadow-sm transition hover:border-slate-300 hover:shadow-md"
               >
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={clsx(
-                          "rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.25em]",
-                          room.status === "waiting" && "bg-emerald-100 text-emerald-800",
-                          room.status === "in_game" && "bg-amber-100 text-amber-800",
-                          room.status === "finished" && "bg-slate-200 text-slate-700"
-                        )}
-                      >
-                        {statusLabel}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-slate-600">
-                        {phaseLabel}
-                      </span>
-                      <span className="rounded-full bg-sky-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-sky-700">
-                        {room.code}
-                      </span>
-                      {room.hostApprovalRequired ? (
-                        <span className="rounded-full bg-rose-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-700">
-                          {t("join.public.card.approval")}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <h3 className="mt-4 text-xl font-display text-slate-900">{room.name}</h3>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {t("join.public.card.hostLine", {
-                        host: room.hostName,
-                        hostStatus: room.hostConnected
-                          ? t("join.public.card.hostOnline")
-                          : t("join.public.card.hostOffline"),
-                      })}
-                    </p>
-
-                    <div className="mt-4 flex flex-wrap gap-2 text-sm text-slate-700">
-                      <span className="rounded-full bg-slate-100 px-3 py-2 font-semibold">
-                        {t("join.public.card.players", {
-                          count: room.playerCount,
-                          connected: room.connectedPlayerCount,
-                        })}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-3 py-2 font-semibold">
-                        {t("join.public.card.answerTime", { seconds: room.questionDurationSec })}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-3 py-2 font-semibold">
-                        {t(`room.settings.lateJoin.${room.lateJoinPolicy}`)}
-                      </span>
-                      {room.spectatorCount > 0 ? (
-                        <span className="rounded-full bg-slate-100 px-3 py-2 font-semibold">
-                          {t("join.public.card.spectators", { count: room.spectatorCount })}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-4 rounded-3xl border border-slate-200 bg-slate-50 px-4 py-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">
-                        {t("join.public.card.quizLabel")}
-                      </p>
-                      {room.quiz ? (
-                        <>
-                          {room.quiz.topic ? (
-                            <p className="mt-2 text-sm font-semibold text-emerald-700">
-                              {room.quiz.topic}
-                            </p>
-                          ) : null}
-                          <h4 className="mt-1 text-lg font-semibold text-slate-900">
-                            {room.quiz.title}
-                          </h4>
-                          <p className="mt-2 text-sm text-slate-600">
-                            {progressLabel}
-                          </p>
-                        </>
-                      ) : (
-                        <>
-                          <h4 className="mt-2 text-lg font-semibold text-slate-900">
-                            {t("join.public.card.noQuiz")}
-                          </h4>
-                          <p className="mt-2 text-sm text-slate-600">{progressLabel}</p>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex w-full flex-col gap-3 lg:w-auto lg:min-w-48">
-                    <Button type="button" onClick={() => onOpenRoom(room.code)} className="w-full">
-                      {t("join.public.card.open")}
-                    </Button>
-                    <p className="text-xs text-slate-500">
-                      {t("join.public.card.openHint")}
-                    </p>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={clsx(
+                      "rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em]",
+                      room.status === "waiting" && "bg-emerald-100 text-emerald-800",
+                      room.status === "in_game" && "bg-amber-100 text-amber-800",
+                      room.status === "finished" && "bg-slate-200 text-slate-700"
+                    )}
+                  >
+                    {statusLabel}
+                  </span>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-600">
+                    {phaseLabel}
+                  </span>
+                  <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-sky-700">
+                    {room.code}
+                  </span>
+                  {room.hostApprovalRequired ? (
+                    <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-700">
+                      {t("join.public.card.approval")}
+                    </span>
+                  ) : null}
                 </div>
+
+                <div>
+                  <h3 className="text-xl font-display text-slate-900">{room.name}</h3>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <span className={compactChipClass}>
+                    {t("join.public.card.playersSimple", {
+                      count: room.connectedPlayerCount,
+                      suffix: room.connectedPlayerCount === 1 ? "" : "s",
+                      connectedSuffix: room.connectedPlayerCount === 1 ? "" : "s",
+                    })}
+                  </span>
+                  <span className={compactChipClass}>
+                    {t("join.public.card.answerTime", { seconds: room.questionDurationSec })}
+                  </span>
+                  <span className={compactChipClass}>{policyLabel}</span>
+                  {room.spectatorCount > 0 ? (
+                    <span className={compactChipClass}>
+                      {t("join.public.card.spectatorsSimple", {
+                        count: room.spectatorCount,
+                        suffix: room.spectatorCount === 1 ? "" : "s",
+                      })}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="rounded-3xl border border-slate-200 bg-slate-50 px-4 py-4">
+                  {room.quiz ? (
+                    <>
+                      {room.quiz.topic ? (
+                        <p className="text-sm font-semibold text-emerald-700">
+                          {room.quiz.topic}
+                        </p>
+                      ) : null}
+                      <h4 className="mt-1 text-lg font-semibold text-slate-900">
+                        {room.quiz.title}
+                      </h4>
+                      <p className="mt-2 text-sm text-slate-600">
+                        {progressLabel}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <h4 className="text-lg font-semibold text-slate-900">
+                        {t("join.public.card.noQuiz")}
+                      </h4>
+                      <p className="mt-2 text-sm text-slate-600">{progressLabel}</p>
+                    </>
+                  )}
+                </div>
+
+                <Button type="button" onClick={() => onOpenRoom(room.code)} className="w-full">
+                  {t("join.public.card.open")}
+                </Button>
               </article>
             );
           })}

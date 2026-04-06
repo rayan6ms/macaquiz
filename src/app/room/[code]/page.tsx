@@ -1381,7 +1381,7 @@ export default function RoomPage() {
                                   size="sm"
                                   variant="destructive"
                                   onClick={() => handleBan(player.id)}
-                                  className="min-h-9 rounded-full px-3 py-1.5 text-[11px] uppercase tracking-[0.2em]"
+                                  className="min-h-9 rounded-full px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] hover:border-rose-300 hover:bg-rose-100"
                                 >
                                   {t("room.players.ban")}
                                 </Button>

@@ -1,5 +1,3 @@
-import { createRequire } from "module";
-
 export type SqliteDriverName = "node:sqlite";
 
 export type SqliteStatement = {
@@ -22,14 +20,18 @@ type NodeSqliteModule = {
   DatabaseSync: new (filePath: string) => SqliteDatabase;
 };
 
-const require = createRequire(import.meta.url);
-
 let cachedDriver: SqliteDriver | null | undefined;
 let cachedDriverError: unknown;
 
 function loadNodeSqliteDriver(): SqliteDriver {
-  const specifier = "node:sqlite";
-  const nodeSqlite = require(specifier) as NodeSqliteModule;
+  if (typeof process.getBuiltinModule !== "function") {
+    throw new Error("process.getBuiltinModule is unavailable");
+  }
+
+  const nodeSqlite = process.getBuiltinModule("node:sqlite") as NodeSqliteModule | undefined;
+  if (!nodeSqlite?.DatabaseSync) {
+    throw new Error("node:sqlite unavailable");
+  }
 
   return {
     name: "node:sqlite",

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ComponentProps } from "react";
 import { usePathname } from "next/navigation";
+import { FiMessageSquare } from "react-icons/fi";
 import Button from "./ui/Button";
 import { useToast } from "./ToastProvider";
 import { useI18n } from "../lib/i18n/provider";
@@ -97,9 +98,11 @@ export default function FeedbackDock() {
               setSubmitError(null);
               setOpen(true);
             }}
-            className="min-h-11 rounded-full border border-slate-200 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-700 shadow-lg backdrop-blur"
+            aria-label={t("feedback.open")}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-lg backdrop-blur sm:min-h-11 sm:w-auto sm:px-4 sm:py-2 sm:text-xs sm:font-semibold sm:uppercase sm:tracking-[0.2em]"
           >
-            {t("feedback.open")}
+            <FiMessageSquare aria-hidden="true" className="size-4 sm:hidden" />
+            <span className="hidden sm:inline">{t("feedback.open")}</span>
           </button>
         </div>
       </div>
@@ -109,12 +112,12 @@ export default function FeedbackDock() {
           <div
             ref={activeDialogRef}
             tabIndex={-1}
-            className="w-full max-w-2xl rounded-[28px] border border-white/60 bg-white/95 p-6 shadow-2xl shadow-slate-900/20"
+            className="flex max-h-[min(100dvh-2rem,48rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-white/60 bg-white/95 p-5 shadow-2xl shadow-slate-900/20 sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="feedback-dialog-title"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-sky-600">
                   {t("feedback.badge")}
@@ -127,13 +130,13 @@ export default function FeedbackDock() {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-600"
+                className="shrink-0 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-600"
               >
                 {t("common.close")}
               </button>
             </div>
 
-            <form className="mt-6 grid gap-4" onSubmit={handleSubmit}>
+            <form className="mt-6 grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1" onSubmit={handleSubmit}>
               <div className="grid gap-2">
                 <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
                   {t("feedback.kind.label")}
