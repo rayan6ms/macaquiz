@@ -45,10 +45,63 @@ function pasteRoomCode(value: string) {
   });
 }
 
+function mockPublicRoomsResponse() {
+  vi.mocked(globalThis.fetch).mockImplementation(async (input) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof Request
+          ? input.url
+          : String(input);
+
+    if (url.includes("/api/rooms/public")) {
+      return new Response(
+        JSON.stringify({
+          snapshotTakenAt: 1_710_000_000_000,
+          rooms: [
+            {
+              code: "PLAY1",
+              name: "John's room",
+              hostName: "John",
+              hostConnected: true,
+              phase: "lobby",
+              status: "waiting",
+              playerCount: 4,
+              connectedPlayerCount: 4,
+              spectatorCount: 1,
+              capacity: 12,
+              questionDurationSec: 20,
+              revealDurationSec: 5,
+              lateJoinPolicy: "next_question",
+              hostApprovalRequired: false,
+              createdAt: 1_709_999_999_000,
+              currentQuestionIndex: 0,
+              questionCount: 10,
+              quiz: {
+                id: "history-quiz-1",
+                title: "World History",
+                topic: "History",
+                questionCount: 10,
+              },
+            },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    return new Response(null, { status: 404 });
+  });
+}
+
 describe("JoinPage", () => {
   beforeEach(() => {
     socketState.reset();
     mockNextNavigation();
+    mockPublicRoomsResponse();
   });
 
   it("blocks the step advance when the room code is invalid", async () => {
@@ -146,5 +199,21 @@ describe("JoinPage", () => {
     expect(JSON.parse(window.localStorage.getItem("mq_ui_prefs_v1") ?? "{}")).toMatchObject({
       playerTipsDismissed: true,
     });
+  });
+
+  it("renders public rooms and opens the selected room page", async () => {
+    const { router } = mockNextNavigation();
+    const user = userEvent.setup();
+
+    renderWithProviders(<JoinPage />);
+
+    expect(await screen.findByText("John's room")).toBeInTheDocument();
+    expect(screen.getByText("World History")).toBeInTheDocument();
+    expect(screen.getAllByText("History")).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: "Join room" }));
+
+    expect(socketState.setStoredRoomCode).toHaveBeenCalledWith("PLAY1");
+    expect(router.push).toHaveBeenCalledWith("/room/PLAY1");
   });
 });
