@@ -373,6 +373,20 @@ export function useRoomSocket(code: string) {
     [applyRoomAck, code]
   );
 
+  const selectTopic = useCallback(
+    async (topicId: string, questionCount: number) => {
+      const s = getSocket();
+      return new Promise<RoomAck>((resolve) => {
+        s.emit(
+          "topic:select",
+          { code, topicId, questionCount },
+          (res) => resolve(applyRoomAck(res))
+        );
+      });
+    },
+    [applyRoomAck, code]
+  );
+
   const updateSettings = useCallback(
     async (settings: {
       questionDurationSec: number;
@@ -539,6 +553,7 @@ export function useRoomSocket(code: string) {
       reviewJoinRequest,
       assignTeam,
       selectQuiz,
+      selectTopic,
       updateSettings,
       startGame,
       submitAnswer,

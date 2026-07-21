@@ -12,6 +12,7 @@ import {
 import { forceRefreshQuizCache } from "../../src/lib/quizzes/cache";
 import { getSession } from "../../src/lib/rooms/engine";
 import { roomStore } from "../../src/lib/rooms/store";
+import { resetDistributedControlsForTests } from "../../src/lib/security/distributedControls";
 
 type ManagedServer = http.Server & {
   io?: { close: (cb: () => void) => void };
@@ -198,6 +199,7 @@ beforeEach(async () => {
   process.env.ROOM_JOIN_LOCK_MAX_MS = "8000";
   await clearRooms();
   await resetIdentityStoreForTests();
+  await resetDistributedControlsForTests();
   await startServer();
 });
 
@@ -217,6 +219,38 @@ afterEach(async () => {
 });
 
 describe("socket integration", () => {
+  it("selects a topic pool and starts a capped random game snapshot", async () => {
+    const host = await connectClient();
+    const player = await connectClient();
+    await auth(host);
+    await auth(player);
+
+    const createAck = await emitAck<RoomAck>(host, "room:create", { nickname: "Host" });
+    expect(createAck.ok).toBe(true);
+    if (!createAck.ok) return;
+    const code = createAck.room.code;
+
+    const joinAck = await emitAck<RoomAck>(player, "room:join", { code, nickname: "Player" });
+    expect(joinAck.ok).toBe(true);
+
+    const selected = await emitAck<RoomAck>(host, "topic:select", {
+      code,
+      topicId: "universo",
+      questionCount: 5,
+    });
+    expect(selected.ok).toBe(true);
+    if (!selected.ok) return;
+    expect(selected.room.game.selectedTopicId).toBe("universo");
+    expect(selected.room.game.selectedQuestionCount).toBe(5);
+
+    const started = await emitAck<RoomAck>(host, "game:start", { code });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.room.game.phase).toBe("countdown");
+    expect(started.room.game.questionCount).toBe(5);
+    expect(started.room.game.quizId).toBe("topic:universo");
+  });
+
   it("runs auth -> room -> game flow through finished phase with coherent snapshots", async () => {
     const quizId = await createSingleQuestionQuizFixture();
     const host = await connectClient();

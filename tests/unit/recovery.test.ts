@@ -46,6 +46,8 @@ function buildRoom(): RoomState {
     game: {
       phase: "lobby",
       phaseChangeId: 1,
+      selectedTopicId: null,
+      selectedQuestionCount: 10,
       selectedQuizId: null,
       quizId: null,
       currentQuestionIndex: 0,

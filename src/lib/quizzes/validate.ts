@@ -36,6 +36,18 @@ export function validateQuiz(quiz: QuizV2): QuizValidationResult {
     errors.push("Quiz version must be 2.");
   }
 
+  if (quiz.topic) {
+    if (!quiz.topic.id?.trim()) {
+      errors.push("Quiz topic id is required when topic metadata is provided.");
+    }
+    if (quiz.topic.title !== undefined && !quiz.topic.title.trim()) {
+      errors.push("Quiz topic title cannot be blank.");
+    }
+    if (quiz.topic.categoryId !== undefined && !quiz.topic.categoryId.trim()) {
+      errors.push("Quiz topic category id cannot be blank.");
+    }
+  }
+
   if (quiz.questions.length > MAX_QUIZ_QUESTIONS) {
     errors.push(`Quiz must have at most ${MAX_QUIZ_QUESTIONS} questions.`);
   }

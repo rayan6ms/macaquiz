@@ -49,7 +49,9 @@ type RoomHookOverrides = {
   connectionStatus?: "connected" | "reconnecting" | "disconnected";
   me?: ReturnType<typeof createRoomPlayer> | null;
   isHost?: boolean;
-  actions?: Partial<ReturnType<typeof buildActions>>;
+  actions?: Partial<Omit<ReturnType<typeof buildActions>, "joinRoom">> & {
+    joinRoom?: (...args: never[]) => Promise<unknown>;
+  };
 };
 
 function buildRoom(overrides?: Partial<RoomState>): RoomState {
@@ -83,6 +85,7 @@ function buildActions(room: RoomState | null) {
     reviewJoinRequest: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     assignTeam: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     selectQuiz: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
+    selectTopic: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     updateSettings: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     startGame: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),
     submitAnswer: vi.fn(async () => ({ ok: true, room: room ?? buildRoom() })),

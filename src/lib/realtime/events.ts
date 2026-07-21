@@ -64,6 +64,10 @@ export type ClientToServerEvents = {
     payload: { code: RoomCode; quizId: string },
     ack?: (res: RoomAck) => void
   ) => void;
+  "topic:select": (
+    payload: { code: RoomCode; topicId: string; questionCount: number },
+    ack?: (res: RoomAck) => void
+  ) => void;
   "game:updateSettings": (
     payload: {
       code: RoomCode;
@@ -120,6 +124,9 @@ export type ServerToClientEvents = {
 
   "game:error": (payload: RoomError) => void;
   "quiz:selected": (payload: { quiz: { id: string; title: string; questionCount: number } }) => void;
+  "topic:selected": (payload: {
+    topic: { id: string; title: string; questionCount: number; poolSize: number };
+  }) => void;
   "game:phase": (payload: {
     phase: RoomState["game"]["phase"];
     questionIndex: number;

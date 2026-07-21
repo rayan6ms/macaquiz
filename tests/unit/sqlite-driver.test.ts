@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
-  delete (process as typeof process & { getBuiltinModule?: unknown }).getBuiltinModule;
+  Reflect.deleteProperty(process, "getBuiltinModule");
   vi.resetModules();
 });
 

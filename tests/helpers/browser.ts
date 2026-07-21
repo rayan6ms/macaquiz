@@ -7,6 +7,31 @@ let reducedMotion = false;
 let objectUrlCounter = 0;
 const mediaListeners = new Set<MediaListener>();
 const mediaQueries = new Set<MutableMediaQueryList>();
+const localStorageValues = new Map<string, string>();
+const sessionStorageValues = new Map<string, string>();
+
+function createStorage(values: Map<string, string>): Storage {
+  return {
+    get length() {
+      return values.size;
+    },
+    clear() {
+      values.clear();
+    },
+    getItem(key: string) {
+      return values.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(values.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      values.delete(key);
+    },
+    setItem(key: string, value: string) {
+      values.set(key, String(value));
+    },
+  };
+}
 
 function createMediaQueryList(query: string): MutableMediaQueryList {
   let matches = query === "(prefers-reduced-motion: reduce)" ? reducedMotion : false;
@@ -124,6 +149,15 @@ class MockAudioContext {
 export function installBrowserMocks() {
   if (typeof window === "undefined") return;
 
+  // Node 25 exposes an incomplete Storage object when --localstorage-file has
+  // no path. JSDOM tests need the browser Storage contract in that runtime.
+  if (typeof window.localStorage?.getItem !== "function") {
+    defineWindow("localStorage", createStorage(localStorageValues));
+  }
+  if (typeof window.sessionStorage?.getItem !== "function") {
+    defineWindow("sessionStorage", createStorage(sessionStorageValues));
+  }
+
   defineWindow(
     "matchMedia",
     vi.fn((query: string) => createMediaQueryList(query))
@@ -176,4 +210,6 @@ export function resetBrowserMocks() {
   objectUrlCounter = 0;
   mediaListeners.clear();
   mediaQueries.clear();
+  localStorageValues.clear();
+  sessionStorageValues.clear();
 }

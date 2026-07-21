@@ -23,6 +23,8 @@ export function createGameState(overrides?: Partial<GameState>): GameState {
   return {
     phase: "lobby",
     phaseChangeId: 1,
+    selectedTopicId: null,
+    selectedQuestionCount: 10,
     selectedQuizId: null,
     quizId: null,
     currentQuestionIndex: -1,

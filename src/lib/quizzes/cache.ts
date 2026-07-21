@@ -90,13 +90,22 @@ function deriveGroup(quizId: string) {
   return undefined;
 }
 
+function deriveQuizTopicId(quiz: QuizV2) {
+  const explicit = quiz.topic?.id?.trim();
+  if (explicit) return explicit;
+  const sourceTopic = quiz.source?.url?.startsWith("topic:")
+    ? quiz.source.url.slice("topic:".length).trim()
+    : "";
+  return sourceTopic || deriveGroup(quiz.id);
+}
+
 function buildSummary(quiz: QuizV2): QuizSummary {
   return {
     id: quiz.id,
     title: quiz.title,
     questionCount: quiz.questions.length,
     hasImages: quiz.questions.some((question) => Boolean(question.image)),
-    group: deriveGroup(quiz.id),
+    group: deriveQuizTopicId(quiz),
   };
 }
 
@@ -106,7 +115,7 @@ function buildPreview(quiz: QuizV2): QuizPreview {
     title: quiz.title,
     questionCount: quiz.questions.length,
     hasImages: quiz.questions.some((question) => Boolean(question.image)),
-    group: deriveGroup(quiz.id),
+    group: deriveQuizTopicId(quiz),
     firstQuestionPrompt: quiz.questions[0]?.prompt ?? undefined,
     firstQuestionImage: quiz.questions[0]?.image ?? null,
   };

@@ -19,6 +19,7 @@ import {
   resumeGame,
   setPlayerConnection,
   setSelectedQuiz,
+  setSelectedTopic,
   startGame,
   submitAnswer,
   tickRooms,
@@ -125,6 +126,19 @@ afterEach(async () => {
 });
 
 describe("room engine correctness", () => {
+  it("stores a host topic selection and its game length", async () => {
+    const room = await createRoomWithPlayers(2);
+
+    const selected = await setSelectedTopic(room.code, room.hostId, "universo", 15);
+    expect(selected.ok).toBe(true);
+    expect(selected.ok && selected.room.game.selectedTopicId).toBe("universo");
+    expect(selected.ok && selected.room.game.selectedQuestionCount).toBe(15);
+    expect(selected.ok && selected.room.game.selectedQuizId).toBeNull();
+
+    const denied = await setSelectedTopic(room.code, room.playerIds[1], "ciencia", 10);
+    expect(denied.ok).toBe(false);
+  });
+
   it("enforces canonical phase order from countdown to finished", async () => {
     vi.useFakeTimers();
     let now = 1_700_000_000_000;
@@ -748,10 +762,17 @@ describe("room engine correctness", () => {
     expect(vote1.ok).toBe(true);
     const vote2 = await voteRematch(room.code, room.playerIds[1], true);
     expect(vote2.ok).toBe(true);
-    const vote3 = await voteRematch(room.code, pendingPlayerId, true);
+    const freshQuiz = buildQuiz("fresh-rematch", 1);
+    freshQuiz.questions[0].prompt = "Fresh rematch question";
+    const vote3 = await voteRematch(room.code, pendingPlayerId, true, freshQuiz);
     expect(vote3.ok).toBe(true);
     if (vote3.ok) {
       expect(vote3.room.game.phase).toBe("countdown");
+      now += vote3.room.game.countdownDurationSec * 1000 + 1;
+      vi.setSystemTime(now);
+      await tickRooms(now);
+      const rematch = await getRoomState(room.code);
+      expect(rematch?.game.question?.prompt).toBe("Fresh rematch question");
     }
   });
 

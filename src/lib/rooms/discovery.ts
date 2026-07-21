@@ -1,4 +1,5 @@
 import type { QuizSummary } from "../quizzes/types";
+import { getTopicMetadata } from "../quizzes/topics";
 import type { GamePhase, LateJoinPolicy, RoomState } from "./types";
 
 export type PublicRoomStatus = "waiting" | "in_game" | "finished";
@@ -89,8 +90,10 @@ export function buildPublicRoomSnapshot(
     (player) => player.role === "player" && player.connected
   ).length;
   const spectatorCount = room.players.filter((player) => player.role === "spectator").length;
+  const selectedTopicId = room.game.selectedTopicId;
   const quizId = room.game.quizId ?? room.game.selectedQuizId ?? null;
   const quizSummary = quizId ? quizSummariesById?.get(quizId) : undefined;
+  const selectedTopic = selectedTopicId ? getTopicMetadata(selectedTopicId) : null;
 
   return {
     code: room.code,
@@ -110,12 +113,14 @@ export function buildPublicRoomSnapshot(
     createdAt: room.createdAt,
     currentQuestionIndex: room.game.currentQuestionIndex,
     questionCount: room.game.questionCount,
-    quiz: quizId
+    quiz: selectedTopicId || quizId
       ? {
-          id: quizId,
-          title: quizSummary?.title ?? humanizeTopicLabel(quizId) ?? quizId,
-          topic: deriveQuizTopic(quizId, quizSummariesById),
-          questionCount: room.game.questionCount,
+          id: selectedTopicId ?? quizId!,
+          title:
+            selectedTopic?.title ?? quizSummary?.title ?? humanizeTopicLabel(quizId) ?? quizId!,
+          topic: selectedTopic?.title ?? deriveQuizTopic(quizId, quizSummariesById),
+          questionCount:
+            room.game.questionCount || room.game.selectedQuestionCount,
         }
       : null,
   };

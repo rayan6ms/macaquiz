@@ -214,6 +214,8 @@ function createGameState(): InternalGame {
   return {
     phase: "lobby",
     phaseChangeId: 0,
+    selectedTopicId: null,
+    selectedQuestionCount: 10,
     selectedQuizId: null,
     quiz: null,
     currentQuestionIndex: 0,
@@ -349,6 +351,8 @@ function snapshotGame(room: InternalRoom): RoomState["game"] {
   return {
     phase: game.phase,
     phaseChangeId: game.phaseChangeId,
+    selectedTopicId: game.selectedTopicId,
+    selectedQuestionCount: game.selectedQuestionCount,
     selectedQuizId: game.selectedQuizId,
     quizId: game.quiz?.id ?? game.selectedQuizId ?? null,
     currentQuestionIndex: game.currentQuestionIndex,
@@ -491,10 +495,14 @@ function recordGameCompletionAnalytics(room: InternalRoom, completedAllQuestions
 
 function resetToLobby(room: InternalRoom, keepSelected = true) {
   const previous = room.game;
+  const selectedTopicId = keepSelected ? room.game.selectedTopicId : null;
+  const selectedQuestionCount = keepSelected ? room.game.selectedQuestionCount : 10;
   const selectedQuizId = keepSelected ? room.game.selectedQuizId : null;
   room.game = {
     ...createGameState(),
     phaseChangeId: previous.phaseChangeId + 1,
+    selectedTopicId,
+    selectedQuestionCount,
     selectedQuizId,
     questionDurationSec: previous.questionDurationSec,
     revealDurationSec: previous.revealDurationSec,
@@ -1346,6 +1354,49 @@ export async function updateNickname(
   }
 }
 
+export async function setSelectedTopic(
+  codeRaw: string,
+  playerId: string,
+  topicId: string,
+  questionCount: number
+): Promise<RoomAck> {
+  const code = normalizeCode(codeRaw);
+  try {
+    return await roomStore.updateRoom<RoomAck>(
+      code,
+      (persisted) => {
+        if (!persisted) {
+          return { value: { ok: false, error: error("ROOM_NOT_FOUND", "Room not found.") } };
+        }
+        const room = hydrateRoom(persisted);
+        if (room.hostId !== playerId) {
+          return {
+            value: {
+              ok: false,
+              error: error("SERVER_ERROR", "Only the host can choose a topic."),
+            },
+          };
+        }
+        resetToLobby(room, false);
+        room.game.selectedTopicId = topicId;
+        room.game.selectedQuestionCount = questionCount;
+        logEvent(room, "topic_selected", { topicId, questionCount });
+        return { value: { ok: true, room: toState(room) }, room: serializeRoom(room) };
+      },
+      ROOM_TTL_SECONDS
+    );
+  } catch (err) {
+    logEngineError("room_topic_select_failed", err, {
+      code,
+      playerId,
+      topicId,
+      questionCount,
+    });
+    return { ok: false, error: error("SERVER_ERROR", "Failed to update topic.") };
+  }
+}
+
+/** Legacy pack selection retained for old clients and in-flight rooms. */
 export async function setSelectedQuiz(
   codeRaw: string,
   playerId: string,
@@ -1495,7 +1546,12 @@ export async function startGame(
           };
         }
         room.game.quiz = quiz;
-        room.game.selectedQuizId = quiz.id;
+        if (quiz.topic?.id) {
+          room.game.selectedTopicId = quiz.topic.id;
+          room.game.selectedQuestionCount = quiz.questions.length;
+        } else {
+          room.game.selectedQuizId = quiz.id;
+        }
         if (room.game.teamModeEnabled) {
           autoAssignTeams(room);
         } else {
@@ -1823,7 +1879,8 @@ export async function assignPlayerTeam(
 export async function voteRematch(
   codeRaw: string,
   playerId: string,
-  vote: boolean
+  vote: boolean,
+  freshQuiz?: QuizV2
 ): Promise<RoomAck> {
   const code = normalizeCode(codeRaw);
   try {
@@ -1856,11 +1913,22 @@ export async function voteRematch(
 
         const requiredVotes = rematchVoteRequirement(room);
         if (room.game.rematchVotes.size >= requiredVotes) {
-          if (!room.game.quiz) {
+          const quiz = freshQuiz ?? room.game.quiz;
+          if (!quiz) {
             return {
               value: { ok: false, error: error("SERVER_ERROR", "No quiz is selected for rematch.") },
             };
           }
+          if (
+            freshQuiz?.topic?.id &&
+            room.game.selectedTopicId &&
+            freshQuiz.topic.id !== room.game.selectedTopicId
+          ) {
+            return {
+              value: { ok: false, error: error("SERVER_ERROR", "Rematch topic does not match.") },
+            };
+          }
+          room.game.quiz = quiz;
           if (room.game.teamModeEnabled) {
             autoAssignTeams(room);
           }
@@ -1869,7 +1937,7 @@ export async function voteRematch(
           recordAnalyticsGameStarted(
             room.code,
             {
-              quizId: room.game.quiz?.id ?? room.game.selectedQuizId ?? null,
+              quizId: quiz.id,
             },
             Date.now()
           );
@@ -1891,7 +1959,12 @@ export async function voteRematch(
       ROOM_TTL_SECONDS
     );
   } catch (err) {
-    logEngineError("room_rematch_vote_failed", err, { code, playerId, vote });
+    logEngineError("room_rematch_vote_failed", err, {
+      code,
+      playerId,
+      vote,
+      freshQuizId: freshQuiz?.id ?? null,
+    });
     return { ok: false, error: error("SERVER_ERROR", "Failed to process rematch vote.") };
   }
 }

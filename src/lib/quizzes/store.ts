@@ -122,6 +122,15 @@ function deriveGroup(quizId: string) {
   return null;
 }
 
+function deriveQuizTopicId(quiz: QuizV2) {
+  const explicit = quiz.topic?.id?.trim();
+  if (explicit) return explicit;
+  const sourceTopic = quiz.source?.url?.startsWith("topic:")
+    ? quiz.source.url.slice("topic:".length).trim()
+    : "";
+  return sourceTopic || deriveGroup(quiz.id);
+}
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -567,7 +576,7 @@ function upsertQuizRecord(
     JSON.stringify(quiz),
     quiz.questions.length,
     quiz.questions.some((question) => Boolean(question.image)) ? 1 : 0,
-    deriveGroup(quiz.id),
+    deriveQuizTopicId(quiz),
     quiz.source?.provider ?? null,
     quiz.source?.url ?? null,
     origin,
@@ -694,7 +703,7 @@ export async function listQuizManifestEntries(): Promise<QuizStoreManifestEntry[
     updatedAt: record.updatedAt,
     questionCount: record.quiz.questions.length,
     hasImages: record.quiz.questions.some((question) => Boolean(question.image)),
-    group: deriveGroup(record.quiz.id) ?? undefined,
+    group: deriveQuizTopicId(record.quiz) ?? undefined,
   }));
 }
 

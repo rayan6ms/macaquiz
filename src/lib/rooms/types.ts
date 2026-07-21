@@ -56,6 +56,9 @@ export type GameQuestion = {
 export type GameState = {
   phase: GamePhase;
   phaseChangeId: number;
+  selectedTopicId: string | null;
+  selectedQuestionCount: number;
+  /** @deprecated Kept for active-room and client compatibility during the topic-pool rollout. */
   selectedQuizId: string | null;
   quizId: string | null;
   currentQuestionIndex: number;

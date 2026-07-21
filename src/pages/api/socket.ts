@@ -36,6 +36,7 @@ import {
   restartGame,
   setPlayerConnection,
   setSelectedQuiz,
+  setSelectedTopic,
   startGame,
   submitAnswer,
   tickRooms,
@@ -43,6 +44,11 @@ import {
   updateSettings,
 } from "../../lib/rooms/engine";
 import { loadQuizById, quizExists } from "../../lib/quizzes/load";
+import {
+  createQuizFromTopic,
+  getTopicPreview,
+  isAllowedQuestionCount,
+} from "../../lib/quizzes/topics";
 import { roomStore } from "../../lib/rooms/store";
 import {
   DEFAULT_HOST_APPROVAL_REQUIRED,
@@ -1353,6 +1359,54 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
         }
       });
 
+      onTrackedEvent(socket, "topic:select", async (payload, ack) => {
+        const authRoom = requireRoom(socket, payload?.code ?? "");
+        if (!authRoom.ok) {
+          emitAndAckGameError(socket, ack, authRoom.error, "topic:select");
+          return;
+        }
+        const topicId = payload?.topicId?.trim();
+        const questionCount = Math.floor(payload?.questionCount ?? 0);
+        if (!topicId) {
+          emitAndAckGameError(socket, ack, serverError("Invalid topic."), "topic:select");
+          return;
+        }
+        const topic = await getTopicPreview(topicId);
+        if (!topic) {
+          emitAndAckGameError(socket, ack, serverError("Topic not found."), "topic:select");
+          return;
+        }
+        if (!isAllowedQuestionCount(questionCount, topic.questionCount)) {
+          emitAndAckGameError(
+            socket,
+            ack,
+            serverError("Invalid question count for this topic."),
+            "topic:select"
+          );
+          return;
+        }
+        const result = await setSelectedTopic(
+          authRoom.code,
+          authRoom.playerId,
+          topicId,
+          questionCount
+        );
+        if (!result.ok) {
+          emitAndAckGameError(socket, ack, result.error, "topic:select");
+          return;
+        }
+        ack?.(result);
+        queueRoomBroadcast(io, authRoom.code, { snapshot: true, players: true, phase: true });
+        io.to(authRoom.code).emit("topic:selected", {
+          topic: {
+            id: topic.id,
+            title: topic.title,
+            questionCount,
+            poolSize: topic.questionCount,
+          },
+        });
+      });
+
       onTrackedEvent(socket, "game:updateSettings", async (payload, ack) => {
         const authRoom = requireRoom(socket, payload?.code ?? "");
         if (!authRoom.ok) {
@@ -1438,14 +1492,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
           emitAndAckGameError(socket, ack, serverError("Room not found."), "game:start");
           return;
         }
-        const quizId = state?.game.selectedQuizId;
-        if (!quizId) {
-          emitAndAckGameError(socket, ack, serverError("Select a quiz first."), "game:start");
+        const topicId = state.game.selectedTopicId;
+        const quizId = state.game.selectedQuizId;
+        if (!topicId && !quizId) {
+          emitAndAckGameError(socket, ack, serverError("Select a topic first."), "game:start");
           return;
         }
-        const quiz = await loadQuizById(quizId);
+        const quiz = topicId
+          ? await createQuizFromTopic(topicId, state.game.selectedQuestionCount)
+          : await loadQuizById(quizId!);
         if (!quiz) {
-          emitAndAckGameError(socket, ack, serverError("Invalid quiz."), "game:start");
+          emitAndAckGameError(socket, ack, serverError("Invalid topic selection."), "game:start");
           return;
         }
         const result = await startGame(authRoom.code, authRoom.playerId, quiz);
@@ -1613,7 +1670,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseW
           emitAndAckGameError(socket, ack, authRoom.error, "game:rematchVote");
           return;
         }
-        const result = await voteRematch(authRoom.code, authRoom.playerId, Boolean(payload?.vote));
+        const wantsRematch = Boolean(payload?.vote);
+        const state = wantsRematch ? await getRoomState(authRoom.code) : null;
+        const freshQuiz = state?.game.selectedTopicId
+          ? await createQuizFromTopic(
+              state.game.selectedTopicId,
+              state.game.selectedQuestionCount
+            )
+          : undefined;
+        if (state?.game.selectedTopicId && !freshQuiz) {
+          emitAndAckGameError(
+            socket,
+            ack,
+            serverError("Could not build a fresh game from this topic."),
+            "game:rematchVote"
+          );
+          return;
+        }
+        const result = await voteRematch(
+          authRoom.code,
+          authRoom.playerId,
+          wantsRematch,
+          freshQuiz ?? undefined
+        );
         if (!result.ok) {
           emitAndAckGameError(socket, ack, result.error, "game:rematchVote");
           return;

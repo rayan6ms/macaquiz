@@ -52,6 +52,8 @@ function createInternalRoom(): InternalRoom {
     game: {
       phase: "question",
       phaseChangeId: 7,
+      selectedTopicId: null,
+      selectedQuestionCount: 10,
       selectedQuizId: "quiz-1",
       quiz: createQuiz({ id: "quiz-1", title: "Room Quiz" }),
       currentQuestionIndex: 1,

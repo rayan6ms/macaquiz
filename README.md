@@ -84,7 +84,8 @@ npm run dev -- --port 31001
 - Socket gateway: `src/pages/api/socket.ts`
 - Room/game engine: `src/lib/rooms/*`
 - Identity/profile services: `src/lib/identity/*`
-- Quiz read APIs: `src/app/api/quizzes/*`
+- Topic-pool APIs: `src/app/api/topics/*`
+- Quiz pack read APIs (Studio/compatibility): `src/app/api/quizzes/*`
 - Player/host routes: `src/app/page.tsx`, `src/app/create/page.tsx`, `src/app/join/page.tsx`, `src/app/room/[code]/page.tsx`
 - Identity UI routes: `src/app/account/page.tsx`, `src/app/profile/page.tsx`
 - Client socket layer: `src/lib/socket/*`
@@ -119,9 +120,10 @@ npm run dev -- --port 31001
     - `npm run migrate:quiz-storage`
   - optionally remove the old JSON files after a successful import:
     - `npm run migrate:quiz-storage -- --delete-json`
-- Canonical quiz schema:
-  - `QuizV2` with `{ id, title, version: 2, questions[] }`
+- Canonical quiz-pack schema:
+  - `QuizV2` with `{ id, title, topic?, version: 2, questions[] }`
   - `questions[]` uses `{ id, prompt, options[], correctOptionId, image? }`
+  - `topic` uses `{ id, title?, categoryId? }` for explicit classification; legacy packs are classified by the central taxonomy
 - Legacy-to-canonical migration:
   - dry-run: `npm run migrate:quizzes -- --dry-run`
   - apply: `npm run migrate:quizzes`
@@ -136,7 +138,18 @@ npm run dev -- --port 31001
   - `published`
   - `archived`
 - Runtime visibility:
-  - `/api/quizzes`, `/api/quizzes/[id]`, and gameplay quiz selection serve `published` quizzes only.
+  - `/api/quizzes`, `/api/quizzes/[id]`, `/api/topics`, and gameplay topic pools include `published` packs only.
+
+## Topic pools and dynamic games
+
+- Players choose a topic, not an individual stored quiz pack.
+- Taxonomy lives in `src/lib/quizzes/topics.ts` and follows `category → topic → packs`.
+- Published packs in the same topic are combined into one question pool.
+- Exact repeated prompts are removed conservatively while the pool is built.
+- Starting a game creates an immutable shuffled quiz snapshot from that pool, so every player in the room sees the same random selection.
+- Hosts choose from capped game lengths (`5`, `10`, `15`, or `20`) when the pool has enough questions.
+- Existing packs remain the authoring, lifecycle, and audit unit in Studio. New Studio content stores an explicit topic reference.
+- Unknown community topics are isolated in the `comunidade` category until deliberately added to the taxonomy.
 - Governance persistence:
   - SQLite tables inside `data/quizzes.sqlite`
   - one table for lifecycle records

@@ -40,6 +40,8 @@ export type PendingJoinRequestInternal = {
 export type InternalGame = {
   phase: RoomState["game"]["phase"];
   phaseChangeId: number;
+  selectedTopicId: string | null;
+  selectedQuestionCount: number;
   selectedQuizId: string | null;
   quiz: QuizV2 | null;
   currentQuestionIndex: number;
@@ -88,6 +90,8 @@ export type InternalRoom = {
 export type PersistedGame = {
   phase: RoomState["game"]["phase"];
   phaseChangeId: number;
+  selectedTopicId?: string | null;
+  selectedQuestionCount?: number;
   selectedQuizId: string | null;
   quiz: QuizV2 | null;
   currentQuestionIndex: number;
@@ -179,6 +183,8 @@ export function serializeRoom(room: InternalRoom): PersistedRoom {
     game: {
       phase: room.game.phase,
       phaseChangeId: room.game.phaseChangeId,
+      selectedTopicId: room.game.selectedTopicId,
+      selectedQuestionCount: room.game.selectedQuestionCount,
       selectedQuizId: room.game.selectedQuizId,
       quiz: room.game.quiz,
       currentQuestionIndex: room.game.currentQuestionIndex,
@@ -244,6 +250,8 @@ export function hydrateRoom(data: PersistedRoom): InternalRoom {
     game: {
       phase: data.game.phase,
       phaseChangeId: data.game.phaseChangeId ?? 0,
+      selectedTopicId: data.game.selectedTopicId ?? null,
+      selectedQuestionCount: data.game.selectedQuestionCount ?? 10,
       selectedQuizId: data.game.selectedQuizId,
       quiz: data.game.quiz,
       currentQuestionIndex: data.game.currentQuestionIndex,

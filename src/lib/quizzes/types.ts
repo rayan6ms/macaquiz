@@ -16,12 +16,40 @@ export type QuizQuestion = {
   image?: string | null;
 };
 
+export type QuizTopicRef = {
+  id: string;
+  title?: string;
+  categoryId?: string;
+};
+
 export type QuizV2 = {
   id: string;
   title: string;
+  /** Explicit classification for newly-authored content. Legacy packs are classified by the topic registry. */
+  topic?: QuizTopicRef;
   source?: QuizSource;
   version: 2;
   questions: QuizQuestion[];
+};
+
+export type TopicCatalogKind = QuizCatalogKind | "mixed";
+
+export type TopicSummary = {
+  id: string;
+  title: string;
+  categoryId: string;
+  categoryTitle: string;
+  description: string;
+  questionCount: number;
+  packCount: number;
+  questionCountOptions: number[];
+  hasImages: boolean;
+  catalogKind: TopicCatalogKind;
+};
+
+export type TopicPreview = TopicSummary & {
+  sampleQuestionPrompt?: string;
+  sampleQuestionImage?: string | null;
 };
 
 export type QuizCatalogKind = "system" | "community";

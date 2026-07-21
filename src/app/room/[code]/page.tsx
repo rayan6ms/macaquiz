@@ -30,7 +30,7 @@ import type {
   ScoringMode,
   TeamId,
 } from "../../../lib/realtime/events";
-import type { QuizPreview } from "../../../lib/quizzes/types";
+import type { QuizPreview, TopicPreview } from "../../../lib/quizzes/types";
 import { describeRecoveredRoomState } from "../../../lib/rooms/recovery";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -213,7 +213,7 @@ export default function RoomPage() {
   const [inviteCodeInput, setInviteCodeInput] = useState("");
   const [joinInviteCodeVisible, setJoinInviteCodeVisible] = useState(false);
   const [joinLoading, setJoinLoading] = useState(false);
-  const [quizPreview, setQuizPreview] = useState<QuizPreview | null>(null);
+  const [topicPreview, setTopicPreview] = useState<TopicPreview | null>(null);
   const [quizPickerOpen, setQuizPickerOpen] = useState(false);
   const [nicknameModalOpen, setNicknameModalOpen] = useState(false);
   const [answerSubmitting, setAnswerSubmitting] = useState(false);
@@ -388,21 +388,47 @@ export default function RoomPage() {
     let active = true;
 
     async function load() {
-      const id = room?.game.selectedQuizId;
+      const topicId = room?.game.selectedTopicId;
+      const legacyQuizId = topicId ? null : room?.game.selectedQuizId;
+      const id = topicId ?? legacyQuizId;
 
       if (!id) {
         await Promise.resolve();
-        if (active) setQuizPreview(null);
+        if (active) setTopicPreview(null);
         return;
       }
 
       try {
-        const res = await fetch(`/api/quizzes/${encodeURIComponent(id)}`);
+        const res = await fetch(
+          topicId
+            ? `/api/topics/${encodeURIComponent(id)}`
+            : `/api/quizzes/${encodeURIComponent(id)}`
+        );
         if (!res.ok) throw new Error(t("room.error.loadQuiz"));
-        const data = (await res.json()) as QuizPreview;
-        if (active) setQuizPreview(data);
+        if (topicId) {
+          const data = (await res.json()) as TopicPreview;
+          if (active) setTopicPreview(data);
+        } else {
+          const data = (await res.json()) as QuizPreview;
+          if (active) {
+            setTopicPreview({
+              id: data.id,
+              title: data.title,
+              categoryId: data.group ?? "legacy",
+              categoryTitle: data.group ?? t("room.quiz.legacyPack"),
+              description: t("room.quiz.legacyPackHint"),
+              questionCount: data.questionCount,
+              packCount: 1,
+              questionCountOptions: [data.questionCount],
+              hasImages: data.hasImages,
+              catalogKind: data.catalogKind ?? "system",
+              sampleQuestionPrompt: data.firstQuestionPrompt,
+              sampleQuestionImage: data.firstQuestionImage,
+            });
+          }
+        }
       } catch {
-        if (active) setQuizPreview(null);
+        if (active) setTopicPreview(null);
       }
     }
 
@@ -410,7 +436,7 @@ export default function RoomPage() {
     return () => {
       active = false;
     };
-  }, [room?.game.selectedQuizId, t]);
+  }, [room?.game.selectedQuizId, room?.game.selectedTopicId, t]);
 
   async function handleJoin() {
     setJoinError(null);
@@ -471,8 +497,8 @@ export default function RoomPage() {
     setNicknameModalOpen(false);
   }
 
-  async function handleSelectQuiz(quizId: string) {
-    const res = await actions.selectQuiz(quizId);
+  async function handleSelectTopic(topicId: string, questionCount: number) {
+    const res = await actions.selectTopic(topicId, questionCount);
     if (!res.ok) {
       pushToast(res.error.message, "error");
       return false;
@@ -1190,37 +1216,42 @@ export default function RoomPage() {
                       <span
                         className={clsx(
                           "rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em]",
-                          quizPreview
+                          topicPreview
                             ? "bg-emerald-100 text-emerald-700"
                             : "bg-amber-100 text-amber-800"
                         )}
                       >
-                        {quizPreview ? t("room.quiz.ready") : t("room.quiz.waiting")}
+                        {topicPreview ? t("room.quiz.ready") : t("room.quiz.waiting")}
                       </span>
                     </div>
 
                     <div className="grid gap-4">
                       <div>
                         <h2 className="max-w-4xl text-2xl font-semibold text-slate-900 sm:text-3xl">
-                          {quizPreview?.title ?? t("room.quiz.none")}
+                          {topicPreview?.title ?? t("room.quiz.none")}
                         </h2>
                         <p className="mt-2 max-w-3xl text-sm text-slate-600">
-                          {quizPreview ? t("room.quiz.ready") : t("room.quiz.pick")}
+                          {topicPreview ? t("room.quiz.ready") : t("room.quiz.pick")}
                         </p>
                       </div>
 
                       <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
-                        {quizPreview ? (
+                        {topicPreview ? (
                           <>
                             <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                              {t("room.quiz.count", { count: quizPreview.questionCount })}
+                              {t("room.quiz.count", {
+                                count: room.game.selectedTopicId
+                                  ? room.game.selectedQuestionCount
+                                  : topicPreview.questionCount,
+                              })}
                             </span>
-                            {quizPreview.group ? (
-                              <span className="rounded-full bg-white px-3 py-1.5 text-slate-700 ring-1 ring-slate-200">
-                                {quizPreview.group}
-                              </span>
-                            ) : null}
-                            {quizPreview.hasImages ? (
+                            <span className="rounded-full bg-white px-3 py-1.5 text-slate-700 ring-1 ring-slate-200">
+                              {topicPreview.categoryTitle}
+                            </span>
+                            <span className="rounded-full bg-white px-3 py-1.5 text-slate-700 ring-1 ring-slate-200">
+                              {t("room.quiz.pool", { count: topicPreview.questionCount })}
+                            </span>
+                            {topicPreview.hasImages ? (
                               <span className="rounded-full bg-amber-100 px-3 py-1.5 text-amber-800">
                                 {t("room.quizPicker.includesImages")}
                               </span>
@@ -1229,11 +1260,11 @@ export default function RoomPage() {
                         ) : null}
                       </div>
 
-                      {quizPreview?.firstQuestionImage ? (
+                      {topicPreview?.sampleQuestionImage ? (
                         <div className="relative min-h-[240px] overflow-hidden rounded-[24px] border border-slate-200 bg-[linear-gradient(145deg,#dbeafe,#fef3c7,#fde68a)]">
                           <Image
-                            src={quizPreview.firstQuestionImage}
-                            alt={quizPreview.title}
+                            src={topicPreview.sampleQuestionImage}
+                            alt={topicPreview.title}
                             fill
                             className="object-cover"
                             sizes="(max-width: 1024px) 100vw, 720px"
@@ -1245,15 +1276,15 @@ export default function RoomPage() {
                               {t("room.quiz.label")}
                             </p>
                             <p className="mt-2 text-base font-semibold leading-tight">
-                              {quizPreview.title}
+                              {topicPreview.title}
                             </p>
                           </div>
                         </div>
                       ) : null}
 
-                      {quizPreview?.firstQuestionPrompt ? (
+                      {topicPreview?.sampleQuestionPrompt ? (
                         <div className="rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-                          “{quizPreview.firstQuestionPrompt}”
+                          “{topicPreview.sampleQuestionPrompt}”
                         </div>
                       ) : null}
                     </div>
@@ -1271,7 +1302,10 @@ export default function RoomPage() {
                           <Button
                             className="sm:flex-1"
                             onClick={handleStartGame}
-                            disabled={!room.game.selectedQuizId || !hasMinPlayers}
+                            disabled={
+                              (!room.game.selectedTopicId && !room.game.selectedQuizId) ||
+                              !hasMinPlayers
+                            }
                           >
                             {t("room.quiz.start")}
                           </Button>
@@ -2204,9 +2238,10 @@ export default function RoomPage() {
 
       <QuizPicker
         open={quizPickerOpen}
-        selectedQuizId={room.game.selectedQuizId}
+        selectedTopicId={room.game.selectedTopicId}
+        selectedQuestionCount={room.game.selectedQuestionCount}
         onClose={() => setQuizPickerOpen(false)}
-        onSelect={handleSelectQuiz}
+        onSelect={handleSelectTopic}
       />
 
       {showJoinOverlay ? (

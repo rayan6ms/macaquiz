@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { QuizV2 } from "../../src/lib/quizzes/types";
 
 const createdPaths: string[] = [];
 const originalCwd = process.cwd();
@@ -176,7 +177,7 @@ describe("quiz store fallback loading", () => {
         title: "Invalid quiz",
         version: 1,
         questions: [],
-      })
+      } as unknown as QuizV2)
     ).rejects.toThrow();
   });
 });

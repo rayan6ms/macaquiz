@@ -476,6 +476,10 @@ function normalizeIncomingQuiz(
     quiz: {
       id: canonicalQuizId,
       title: normalizedTitle,
+      topic: {
+        id: topicId,
+        title: formatTopicTitle(topicId),
+      },
       version: 2,
       source: {
         provider:
